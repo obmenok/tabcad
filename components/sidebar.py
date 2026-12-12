@@ -2,6 +2,7 @@ import dash
 from dash import html, dcc, dash_table
 import dash_bootstrap_components as dbc
 from core.defaults import BASE_DEFAULTS, PROFILE_DEFAULTS, BISECT_DEFAULTS, SHAPE_SPECIFIC, DEFAULT_APP_SETTINGS
+from components.catalog import help_modal
 
 def make_input(id, label, default_val, step=0.01, min_value=0.01, max_value=None, debounce=True, disabled=False, visible=True, lock_id=None):
     step_value = "any" if disabled else step
@@ -203,8 +204,24 @@ def create_sidebar():
             className="preset-modal",
         ),
 
+        help_modal(),
 
-        html.Label("Tablet Geometry", id="label-geometry-title", className="fw-bold d-block mt-2 mb-1"),
+        html.Div(
+            [
+                html.Label("Tablet Geometry", id="label-geometry-title", className="fw-bold mb-0"),
+                dbc.Button(
+                    "Help",
+                    id="help-open-btn",
+                    outline=True,
+                    color="secondary",
+                    size="sm",
+                    className="outline-soft-btn",
+                    style={"height": "30px", "lineHeight": "28px", "padding": "0 12px"},
+                ),
+            ],
+            className="mt-2 mb-1",
+            style={"display": "flex", "justifyContent": "space-between", "alignItems": "center"},
+        ),
         html.Label("Shape", id="label-shape-title", className="d-block mb-1"),
         dbc.ButtonGroup(
             [

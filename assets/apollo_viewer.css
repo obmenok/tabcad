@@ -1278,3 +1278,414 @@ body.viewer-pseudo-fullscreen-active {
   border: 1px solid rgba(0,0,0,0.2);
   border-radius: 4px;
 }
+
+/* === Каталог форм (модалка Help) — в нативной палитре TabCAD === */
+.help-catalog-modal .modal-header {
+  padding: 14px 18px 10px;
+}
+.help-catalog-modal .modal-header .modal-title {
+  margin: 0;
+  color: #212529;
+}
+.catalog-modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding-right: 12px;
+  flex-wrap: wrap;
+}
+.catalog-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: #495057;
+}
+.catalog-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.catalog-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.catalog-legend-dot.is-input {
+  background: #eaf5fa;
+  border: 1.5px solid #158cba;
+}
+.catalog-legend-dot.is-calc {
+  background: #f4f0fa;
+  border: 1.5px dashed #6b4e96;
+}
+
+.catalog-modal-body {
+  padding: 4px 18px 12px !important;
+}
+.catalog-intro-desc {
+  font-size: 13px;
+  color: #6c757d;
+  margin-bottom: 12px;
+  line-height: 1.45;
+}
+
+/* Верхняя панель управления каталогом */
+.catalog-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: #f8f9fa;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+.catalog-compare-inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.catalog-ctrl-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #495057;
+  margin-bottom: 4px;
+}
+.catalog-ctrl-toggle {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+.catalog-ctrl-toggle .form-check {
+  margin-bottom: 0;
+  display: flex;
+  align-items: center;
+}
+.catalog-ctrl-toggle .form-check-label {
+  font-size: 13px;
+  color: #212529;
+  margin-left: 2px;
+}
+.catalog-vs {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6c757d;
+}
+
+/* Дропдауны каталога — в размер компактного дропдауна сайдбара (30px / 14px) */
+.catalog-dropdown {
+  font-size: 14px !important;
+}
+.catalog-dropdown.dash-dropdown {
+  height: 30px !important;
+  min-height: 30px !important;
+}
+.catalog-dropdown.dash-dropdown .dash-dropdown-trigger {
+  min-height: 28px !important;
+}
+.dash-dropdown-wrapper:has(> .catalog-dropdown) .dash-options-list-option-text {
+  font-size: 14px !important;
+  line-height: 21px !important;
+}
+
+.catalog-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.catalog-cards-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+.catalog-cards-single .catalog-card {
+  width: 100%;
+}
+
+.catalog-card {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 9px 14px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #dee2e6;
+  flex-wrap: wrap;
+}
+.catalog-cards-compare .catalog-card-header {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.catalog-card-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.catalog-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #495057;
+  background: #e9ecef;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.catalog-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #212529;
+}
+
+.catalog-model-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.catalog-model-badge.is-analytic {
+  color: #0e6f94;
+  background: #eaf5fa;
+  border: 1px solid #c5e3f0;
+}
+.catalog-model-badge.is-cad {
+  color: #5b3f85;
+  background: #f4f0fa;
+  border: 1px solid #d8cceb;
+}
+
+.catalog-card-main.is-single {
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(300px, 1fr);
+  align-items: stretch;
+}
+.catalog-card-main.is-compare {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.catalog-card-drawing {
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+}
+.catalog-card-main.is-single .catalog-card-drawing {
+  border-right: 1px solid #dee2e6;
+}
+.catalog-card-img {
+  width: 100%;
+  max-height: 600px;
+  display: block;
+  object-fit: contain;
+}
+.catalog-cards-compare .catalog-card-img {
+  max-height: 440px;
+}
+
+.catalog-card-info {
+  background: #f8f9fa;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.catalog-card-main.is-compare .catalog-card-info {
+  border-top: 1px solid #dee2e6;
+  flex: 1;
+}
+
+.catalog-summary {
+  font-size: 13px;
+  color: #343a40;
+  line-height: 1.48;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e3e7eb;
+}
+
+.catalog-param-section {
+  margin-bottom: 10px;
+}
+.catalog-param-section:last-child {
+  margin-bottom: 0;
+}
+.catalog-param-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6c757d;
+  margin-bottom: 5px;
+}
+.catalog-param-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.catalog-param-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  min-width: 58px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.catalog-param-code.is-input {
+  color: #107298;
+  background: #eaf5fa;
+  border: 1px solid #c5e3f0;
+}
+.catalog-param-code.is-calc {
+  color: #6b4e96;
+  background: #f4f0fa;
+  border: 1px dashed #c9bae3;
+}
+.catalog-param-name {
+  color: #212529;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.catalog-param-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #6c757d;
+  background: #ffffff;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  padding: 0 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.catalog-param-link.is-calc {
+  color: #6b4e96;
+  background: #f4f0fa;
+  border-color: #d8cceb;
+}
+
+/* Сворачиваемый инженерно-математический спойлер */
+.catalog-math-details {
+  margin-top: auto;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.catalog-math-summary {
+  padding: 8px 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #107298;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.catalog-math-summary::-webkit-details-marker {
+  display: none;
+}
+.catalog-math-summary::before {
+  content: "▸";
+  font-size: 11px;
+  color: #6c757d;
+  transition: transform 0.12s ease;
+  display: inline-block;
+}
+.catalog-math-details[open] > .catalog-math-summary::before {
+  transform: rotate(90deg);
+}
+.catalog-math-details[open] > .catalog-math-summary {
+  border-bottom: 1px solid #e9ecef;
+  background: #f8f9fa;
+}
+.catalog-math-content {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.catalog-math-desc {
+  font-size: 12.5px;
+  color: #343a40;
+  line-height: 1.5;
+  margin: 0;
+}
+.catalog-formula-box {
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-left: 3px solid #158cba;
+  border-radius: 4px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.catalog-formula-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: #212529;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.catalog-metrics-inline {
+  font-size: 11.5px;
+  color: #6c757d;
+  line-height: 1.45;
+  padding-top: 6px;
+  border-top: 1px solid #e9ecef;
+}
+.catalog-empty-diff {
+  font-size: 12.5px;
+  color: #6c757d;
+  font-style: italic;
+}
+
+@media (max-width: 960px) {
+  .catalog-cards-compare {
+    grid-template-columns: 1fr;
+  }
+  .catalog-card-main.is-single {
+    grid-template-columns: 1fr;
+  }
+  .catalog-card-main.is-single .catalog-card-drawing {
+    border-right: none;
+    border-bottom: 1px solid #dee2e6;
+  }
+}
