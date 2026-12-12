@@ -144,6 +144,7 @@ def _pick_iso_scale_from_bounds(bounds, zone_w_mm, zone_h_mm, geom_w=0, geom_h=0
         State("bisect-double-sided", "value"),
         State("input-density", "value"),
         State("input-tip-force-steel", "value"),
+        State("input-tip-force-method", "value"),
         State("app-settings-store", "data"),
         State("user-token-store", "data"),
     ],
@@ -181,6 +182,7 @@ def export_pdf_callback(
     b_double_sided,
     density,
     tip_force_steel,
+    tip_force_method,
     app_settings,
     user_token,
 ):
@@ -231,6 +233,7 @@ def export_pdf_callback(
             density=density,
         )
         params["tip_force_steel"] = tip_force_steel if tip_force_steel else BASE_DEFAULTS["tip_force_steel"]
+        params["tip_force_method"] = tip_force_method if tip_force_method else BASE_DEFAULTS["tip_force_method"]
         if app_settings:
             params.update(app_settings)
         params["is_pdf_export"] = True
@@ -869,6 +872,7 @@ def download_2d_snapshot(
         Input("mesh-data-store", "data"),
         Input("input-density", "value"),
         Input("input-tip-force-steel", "value"),
+        Input("input-tip-force-method", "value"),
         Input("lang-store", "data"),
     ],
     [
@@ -907,6 +911,7 @@ def update_calc_panel_live(
     mesh_store,
     density,
     tip_force_steel,
+    tip_force_method,
     lang,
     shape,
     profile,
@@ -975,6 +980,7 @@ def update_calc_panel_live(
     try:
         lang = lang or "en"
         params["tip_force_steel"] = tip_force_steel if tip_force_steel else BASE_DEFAULTS["tip_force_steel"]
+        params["tip_force_method"] = tip_force_method if tip_force_method else BASE_DEFAULTS["tip_force_method"]
         tip_force = calculate_tip_force(params)
         tip_force_value = (
             tip_force["selected_force"]

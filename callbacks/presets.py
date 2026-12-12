@@ -11,7 +11,7 @@ PRESET_KEYS = [
     "input-r-maj-maj", "input-r-maj-min", "input-r-min-maj", "input-r-min-min",
     "input-bev-d", "input-bev-a", "input-r-edge", "input-blend-r",
     "input-land", "input-hb", "input-tt", "input-density", "input-weight",
-    "input-tip-force-steel",
+    "input-tip-force-steel", "input-tip-force-method",
     "bisect-type", "bisect-cruciform", "bisect-double-sided",
     "input-b-width", "input-b-depth", "input-b-angle", "input-b-ri",
 ]

@@ -1,6 +1,8 @@
 import math
 from typing import Optional
 
+from core.domain.shapes import calc_oval_rs, oval_metrics
+
 
 TSM_TABLE_19 = {
     0.007: 0.463,
@@ -29,8 +31,12 @@ STEEL_FACTORS = {
     "D2": 0.8,
 }
 
+TIP_FORCE_METHODS = ("natoli", "tsm")
+NATOLI_MULTIPLIER = 1.35
+
 
 def get_k_factor(land_mm: float) -> float:
+    """TSM Table 18 land-width slope K(land) with linear interpolation."""
     land_in = land_mm / 25.4
     if land_in <= 0.002:
         return 4.6665
@@ -62,78 +68,89 @@ def _has_bisect(params: dict) -> bool:
     return params.get("b_type", "none") != "none"
 
 
-def _force_round_ffbe(params: dict) -> Optional[float]:
-    d_mm = _safe_float(params.get("W"))
-    depth_mm = _safe_float(params.get("Dc"))
-    if d_mm <= 0 or depth_mm <= 0:
-        return None
+def _tsm_table_18_pressure(sf: float, land_mm: float) -> float:
+    sf_limited = max(0.0, min(sf, 0.35))
+    return 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
 
-    area_mm2 = math.pi / 4.0 * (d_mm ** 2)
+
+def _tsm_table_19_pressure(depth_mm: float) -> Optional[float]:
+    if depth_mm <= 0:
+        return None
     depth_in = depth_mm / 25.4
     depth_in_limited = round(max(0.007, min(depth_in, 0.025)), 3)
-    pressure_p = TSM_TABLE_19.get(depth_in_limited)
-    if pressure_p is None:
+    return TSM_TABLE_19.get(depth_in_limited)
+
+
+def _edge_radius_sf(depth_mm: float, edge_radius_mm: float) -> Optional[float]:
+    if depth_mm <= 0 or edge_radius_mm <= 0 or depth_mm > edge_radius_mm:
         return None
-    return area_mm2 * pressure_p * 1.35
-
-
-def _force_round_concave(params: dict) -> Optional[float]:
-    d_mm = _safe_float(params.get("W"))
-    depth_mm = _safe_float(params.get("Dc"))
-    land_mm = _safe_float(params.get("Land"))
-    if d_mm <= 0 or depth_mm <= 0:
-        return None
-
-    area_mm2 = math.pi / 4.0 * (d_mm ** 2)
-    sf_limited = max(0.0, min(depth_mm / d_mm, 0.35))
-    pressure_p = 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
-    return area_mm2 * pressure_p * 1.35
-
-
-def _force_round_edge_radius(params: dict, radius_key: str) -> Optional[float]:
-    d_mm = _safe_float(params.get("W"))
-    depth_mm = _safe_float(params.get("Dc"))
-    land_mm = _safe_float(params.get("Land"))
-    edge_radius_mm = _safe_float(params.get(radius_key))
-    if d_mm <= 0 or depth_mm <= 0 or edge_radius_mm <= 0 or depth_mm > edge_radius_mm:
-        return None
-
-    area_mm2 = math.pi / 4.0 * (d_mm ** 2)
-    term = 2 * edge_radius_mm * depth_mm - depth_mm ** 2
+    term = 2.0 * edge_radius_mm * depth_mm - depth_mm ** 2
     if term <= 0:
         return None
-
-    d_cap = 2 * math.sqrt(term)
+    d_cap = 2.0 * math.sqrt(term)
     if d_cap <= 0:
         return None
-
-    sf_limited = max(0.0, min(depth_mm / d_cap, 0.35))
-    pressure_p = 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
-    return area_mm2 * pressure_p * 1.35
+    return max(0.0, min(depth_mm / d_cap, 0.35))
 
 
-def _force_round_cbe(params: dict) -> Optional[float]:
-    d_mm = _safe_float(params.get("W"))
-    bevel_depth_mm = _safe_float(params.get("Bev_D"))
-    land_mm = _safe_float(params.get("Land"))
-    angle_deg = _safe_float(params.get("Bev_A"))
-    if d_mm <= 0 or bevel_depth_mm <= 0:
+def _tsm_compound_sf(
+    w_mm: float,
+    land_mm: float,
+    depth_mm: float,
+    r1_mm: float,
+    r2_mm: float,
+) -> Optional[float]:
+    """TSM Manual (pp. 86 & 88, Illustrations 3 & 5) compound cup shape factor.
+
+    Extends the peripheral (minor) arc R2 to the land plane z = 0:
+    De = R2 - Y = R2 + zc, We = 2 * X = 2 * (W/2 - xc), SF = De / We.
+    """
+    span = max(0.001, w_mm / 2.0 - max(0.0, land_mm))
+    if depth_mm <= 0 or r1_mm <= 0 or r2_mm <= 0:
         return None
+    z1 = depth_mm - r1_mm
+    k = ((r1_mm - r2_mm) ** 2 - r2_mm ** 2 + span ** 2 - z1 ** 2) / 2.0
+    m = (k / span) - span
+    n = z1 / span
+    a = n ** 2 + 1.0
+    b = 2.0 * m * n
+    c = m ** 2 - r2_mm ** 2
+    discr = b ** 2 - 4.0 * a * c
+    if discr < 0:
+        return _edge_radius_sf(depth_mm, r2_mm)
 
-    intercept = 0.2987
-    coef_d = 2.0446
-    coef_angle = -0.02133
-    coef_depth = -0.2132
-    coef_land = 1.4361
+    zc = (-b + math.sqrt(discr)) / (2.0 * a)
+    xc = (k + z1 * zc) / span
+    de = r2_mm + zc
+    we = 2.0 * (w_mm / 2.0 - xc)
+    if de <= 0 or we <= 0:
+        return _edge_radius_sf(depth_mm, r2_mm)
+    return max(0.0, min(de / we, 0.35))
 
+
+def _cbe_natoli_force(
+    d_eq_mm: float,
+    bevel_depth_mm: float,
+    angle_deg: float,
+    land_mm: float,
+) -> Optional[float]:
+    if d_eq_mm <= 0 or bevel_depth_mm <= 0:
+        return None
     log_f = (
-        intercept
-        + coef_d * math.log10(d_mm)
-        + coef_angle * angle_deg
-        + coef_depth * bevel_depth_mm
-        + coef_land * land_mm
+        0.2987
+        + 2.0446 * math.log10(d_eq_mm)
+        - 0.02133 * angle_deg
+        - 0.2132 * bevel_depth_mm
+        + 1.4361 * land_mm
     )
     return 10 ** log_f
+
+
+def _round_area_mm2(params: dict) -> Optional[float]:
+    d_mm = _safe_float(params.get("W"))
+    if d_mm <= 0:
+        return None
+    return math.pi / 4.0 * (d_mm ** 2)
 
 
 def _capsule_standard_area_mm2(params: dict) -> Optional[float]:
@@ -146,6 +163,18 @@ def _capsule_standard_area_mm2(params: dict) -> Optional[float]:
     return rect_len * w_mm + math.pi / 4.0 * (w_mm ** 2)
 
 
+def _four_arc_area_mm2(l_mm: float, w_mm: float, re_mm: float, rs_mm: float) -> Optional[float]:
+    if w_mm <= 0 or l_mm <= 0 or re_mm <= 0:
+        return None
+    l_mm = max(l_mm, w_mm)
+    re_clamped = min(max(0.01, re_mm), w_mm / 2.0 - 0.01)
+    if rs_mm <= 0:
+        rs_mm = calc_oval_rs(l_mm, w_mm, re_clamped)
+    rs_clamped = max(l_mm / 2.0 + 0.01, rs_mm)
+    _, die_hole_sa = oval_metrics(l_mm, w_mm, re_clamped, rs_clamped)
+    return float(die_hole_sa)
+
+
 def _capsule_area_mm2(params: dict) -> Optional[float]:
     w_mm = _safe_float(params.get("W"))
     l_mm = _safe_float(params.get("L"))
@@ -155,113 +184,17 @@ def _capsule_area_mm2(params: dict) -> Optional[float]:
     if bool(params.get("is_modified")):
         re_mm = _safe_float(params.get("Re"))
         rs_mm = _safe_float(params.get("Rs"))
-        if re_mm > 0 and rs_mm > 0:
-            xe = l_mm / 2.0 - re_mm
-            ys = w_mm / 2.0 - rs_mm
-            gamma = math.atan2(abs(ys), max(1e-9, xe))
-            x_tan = xe + re_mm * math.cos(gamma)
-
-            def arc_area(x_val: float, radius: float, y0: float) -> float:
-                root = math.sqrt(max(0.0, radius ** 2 - x_val ** 2))
-                return 0.5 * (
-                    x_val * root
-                    + radius ** 2 * math.asin(max(-1.0, min(1.0, x_val / radius)))
-                ) + y0 * x_val
-
-            def end_arc_area(u_val: float, radius: float) -> float:
-                root = math.sqrt(max(0.0, radius ** 2 - u_val ** 2))
-                return 0.5 * (
-                    u_val * root
-                    + radius ** 2 * math.asin(max(-1.0, min(1.0, u_val / radius)))
-                )
-
-            return 4.0 * (
-                (arc_area(x_tan, rs_mm, ys) - arc_area(0.0, rs_mm, ys))
-                + (end_arc_area(re_mm, re_mm) - end_arc_area(x_tan - xe, re_mm))
-            )
+        area = _four_arc_area_mm2(l_mm, w_mm, re_mm, rs_mm)
+        if area is not None and area > 0:
+            return area
     return _capsule_standard_area_mm2(params)
 
 
 def _capsule_equivalent_diameter_mm(params: dict) -> Optional[float]:
-    area_mm2 = _capsule_standard_area_mm2(params)
+    area_mm2 = _capsule_area_mm2(params)
     if area_mm2 is None or area_mm2 <= 0:
         return None
     return math.sqrt(4.0 * area_mm2 / math.pi)
-
-
-def _force_capsule_concave(params: dict) -> Optional[float]:
-    area_mm2 = _capsule_area_mm2(params)
-    w_mm = _safe_float(params.get("W"))
-    depth_mm = _safe_float(params.get("Dc"))
-    land_mm = _safe_float(params.get("Land"))
-    if area_mm2 is None or w_mm <= 0 or depth_mm <= 0:
-        return None
-
-    sf_limited = max(0.0, min(depth_mm / w_mm, 0.35))
-    pressure_p = 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
-    return area_mm2 * pressure_p * 1.35
-
-
-def _force_capsule_edge_radius(params: dict, radius_key: str) -> Optional[float]:
-    area_mm2 = _capsule_area_mm2(params)
-    w_mm = _safe_float(params.get("W"))
-    depth_mm = _safe_float(params.get("Dc"))
-    land_mm = _safe_float(params.get("Land"))
-    edge_radius_mm = _safe_float(params.get(radius_key))
-    if area_mm2 is None or w_mm <= 0 or depth_mm <= 0 or edge_radius_mm <= 0:
-        return None
-    if depth_mm > edge_radius_mm:
-        return None
-
-    term = 2 * edge_radius_mm * depth_mm - depth_mm ** 2
-    if term <= 0:
-        return None
-
-    d_cap = 2 * math.sqrt(term)
-    if d_cap <= 0:
-        return None
-
-    sf_limited = max(0.0, min(depth_mm / d_cap, 0.35))
-    pressure_p = 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
-    return area_mm2 * pressure_p * 1.35
-
-
-def _force_capsule_ffbe(params: dict) -> Optional[float]:
-    area_mm2 = _capsule_area_mm2(params)
-    depth_mm = _safe_float(params.get("Dc"))
-    if area_mm2 is None or depth_mm <= 0:
-        return None
-
-    depth_in = depth_mm / 25.4
-    depth_in_limited = round(max(0.007, min(depth_in, 0.025)), 3)
-    pressure_p = TSM_TABLE_19.get(depth_in_limited)
-    if pressure_p is None:
-        return None
-    return area_mm2 * pressure_p * 1.35
-
-
-def _force_capsule_cbe(params: dict) -> Optional[float]:
-    d_eq_mm = _capsule_equivalent_diameter_mm(params)
-    bevel_depth_mm = _safe_float(params.get("Bev_D"))
-    land_mm = _safe_float(params.get("Land"))
-    angle_deg = _safe_float(params.get("Bev_A"))
-    if d_eq_mm is None or bevel_depth_mm <= 0:
-        return None
-
-    intercept = 0.2987
-    coef_d = 2.0446
-    coef_angle = -0.02133
-    coef_depth = -0.2132
-    coef_land = 1.4361
-
-    log_f = (
-        intercept
-        + coef_d * math.log10(d_eq_mm)
-        + coef_angle * angle_deg
-        + coef_depth * bevel_depth_mm
-        + coef_land * land_mm
-    )
-    return 10 ** log_f
 
 
 def _oval_area_mm2(params: dict) -> Optional[float]:
@@ -269,145 +202,134 @@ def _oval_area_mm2(params: dict) -> Optional[float]:
     l_mm = _safe_float(params.get("L"))
     if w_mm <= 0 or l_mm <= 0:
         return None
-    # TSM-style conservative oval area approximation.
+    re_mm = _safe_float(params.get("Re"))
+    rs_mm = _safe_float(params.get("Rs"))
+    # Точная площадь 4-дугового овала совпадает с Die Hole SA и Natoli.
+    # Если Re не задан, откатываемся на консервативную оценку TSM π/4·W·L.
+    if re_mm > 0 and re_mm < w_mm / 2.0:
+        area = _four_arc_area_mm2(l_mm, w_mm, re_mm, rs_mm)
+        if area is not None and area > 0:
+            return area
     return math.pi / 4.0 * w_mm * l_mm
 
 
-def _force_oval_concave(params: dict) -> Optional[float]:
+def _oval_equivalent_diameter_mm(params: dict) -> Optional[float]:
     area_mm2 = _oval_area_mm2(params)
+    if area_mm2 is None or area_mm2 <= 0:
+        return None
+    return math.sqrt(4.0 * area_mm2 / math.pi)
+
+
+def _shape_area_mm2(params: dict) -> Optional[float]:
+    shape = params.get("shape")
+    if shape == "round":
+        return _round_area_mm2(params)
+    if shape == "capsule":
+        return _capsule_area_mm2(params)
+    if shape == "oval":
+        return _oval_area_mm2(params)
+    return None
+
+
+def _shape_equivalent_diameter_mm(params: dict) -> Optional[float]:
+    shape = params.get("shape")
+    if shape == "round":
+        d_mm = _safe_float(params.get("W"))
+        return d_mm if d_mm > 0 else None
+    if shape == "capsule":
+        return _capsule_equivalent_diameter_mm(params)
+    if shape == "oval":
+        return _oval_equivalent_diameter_mm(params)
+    return None
+
+
+def _base_force_s7(params: dict, method: str) -> Optional[float]:
+    shape = params.get("shape")
+    profile = params.get("profile")
+    area_mm2 = _shape_area_mm2(params)
     w_mm = _safe_float(params.get("W"))
     depth_mm = _safe_float(params.get("Dc"))
     land_mm = _safe_float(params.get("Land"))
-    if area_mm2 is None or w_mm <= 0 or depth_mm <= 0:
+
+    if area_mm2 is None or area_mm2 <= 0 or w_mm <= 0:
         return None
 
-    # For oval concave punches, the limiting section is governed by the minor axis.
-    sf_limited = max(0.0, min(depth_mm / w_mm, 0.35))
-    pressure_p = 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
-    return area_mm2 * pressure_p * 1.35
+    scale = NATOLI_MULTIPLIER if method == "natoli" else 1.0
 
+    if profile == "ffbe":
+        pressure_p = _tsm_table_19_pressure(depth_mm)
+        if pressure_p is None:
+            return None
+        return area_mm2 * pressure_p * scale
 
-def _force_oval_edge_radius(params: dict, radius_key: str) -> Optional[float]:
-    area_mm2 = _oval_area_mm2(params)
-    w_mm = _safe_float(params.get("W"))
-    depth_mm = _safe_float(params.get("Dc"))
-    land_mm = _safe_float(params.get("Land"))
-    edge_radius_mm = _safe_float(params.get(radius_key))
-    if area_mm2 is None or w_mm <= 0 or depth_mm <= 0 or edge_radius_mm <= 0:
-        return None
-    if depth_mm > edge_radius_mm:
-        return None
+    if profile == "concave" or (shape == "oval" and profile == "modified_oval"):
+        if depth_mm <= 0:
+            return None
+        pressure_p = _tsm_table_18_pressure(depth_mm / w_mm, land_mm)
+        return area_mm2 * pressure_p * scale
 
-    term = 2 * edge_radius_mm * depth_mm - depth_mm ** 2
-    if term <= 0:
-        return None
+    if profile == "ffre":
+        sf = _edge_radius_sf(depth_mm, _safe_float(params.get("R_edge")))
+        if sf is None:
+            return None
+        pressure_p = _tsm_table_18_pressure(sf, land_mm)
+        return area_mm2 * pressure_p * scale
 
-    # Equivalent cup width is still governed by the local radius at the minor section.
-    d_cap = 2 * math.sqrt(term)
-    if d_cap <= 0:
-        return None
+    if profile == "compound" and shape in ("round", "oval"):
+        r1_key = "R_maj_maj" if shape == "round" else "R_min_maj"
+        r2_key = "R_maj_min" if shape == "round" else "R_min_min"
+        r1_mm = _safe_float(params.get(r1_key))
+        r2_mm = _safe_float(params.get(r2_key))
+        if method == "tsm" and r1_mm > 0:
+            sf = _tsm_compound_sf(w_mm, land_mm, depth_mm, r1_mm, r2_mm)
+        else:
+            sf = _edge_radius_sf(depth_mm, r2_mm)
+        if sf is None:
+            return None
+        pressure_p = _tsm_table_18_pressure(sf, land_mm)
+        return area_mm2 * pressure_p * scale
 
-    sf_limited = max(0.0, min(depth_mm / d_cap, 0.35))
-    pressure_p = 10 ** (0.3775 - get_k_factor(land_mm) * sf_limited)
-    return area_mm2 * pressure_p * 1.35
+    if profile == "cbe":
+        d_eq_mm = _shape_equivalent_diameter_mm(params)
+        bevel_depth_mm = _safe_float(params.get("Bev_D"))
+        angle_deg = _safe_float(params.get("Bev_A"))
+        if d_eq_mm is None:
+            return None
+        natoli_f = _cbe_natoli_force(d_eq_mm, bevel_depth_mm, angle_deg, land_mm)
+        if natoli_f is None:
+            return None
+        return natoli_f if method == "natoli" else natoli_f / NATOLI_MULTIPLIER
 
-
-def _force_oval_ffbe(params: dict) -> Optional[float]:
-    area_mm2 = _oval_area_mm2(params)
-    depth_mm = _safe_float(params.get("Dc"))
-    if area_mm2 is None or depth_mm <= 0:
-        return None
-
-    depth_in = depth_mm / 25.4
-    depth_in_limited = round(max(0.007, min(depth_in, 0.025)), 3)
-    pressure_p = TSM_TABLE_19.get(depth_in_limited)
-    if pressure_p is None:
-        return None
-    return area_mm2 * pressure_p * 1.35
-
-
-def _force_oval_cbe(params: dict) -> Optional[float]:
-    w_mm = _safe_float(params.get("W"))
-    l_mm = _safe_float(params.get("L"))
-    bevel_depth_mm = _safe_float(params.get("Bev_D"))
-    land_mm = _safe_float(params.get("Land"))
-    angle_deg = _safe_float(params.get("Bev_A"))
-    if w_mm <= 0 or l_mm <= 0 or bevel_depth_mm <= 0:
-        return None
-
-    # Reuse the recovered round CBE model with an oval equivalent diameter based on area.
-    d_eq_mm = math.sqrt(w_mm * l_mm)
-
-    intercept = 0.2987
-    coef_d = 2.0446
-    coef_angle = -0.02133
-    coef_depth = -0.2132
-    coef_land = 1.4361
-
-    log_f = (
-        intercept
-        + coef_d * math.log10(d_eq_mm)
-        + coef_angle * angle_deg
-        + coef_depth * bevel_depth_mm
-        + coef_land * land_mm
-    )
-    return 10 ** log_f
+    return None
 
 
 def calculate_tip_force(params: dict) -> dict:
-    shape = params.get("shape")
-    profile = params.get("profile")
     steel = params.get("tip_force_steel", "S7")
     if steel not in STEEL_FACTORS:
         steel = "S7"
 
+    method = str(params.get("tip_force_method", "natoli") or "natoli").lower()
+    if method not in TIP_FORCE_METHODS:
+        method = "natoli"
+
     unsupported = {
         "supported": False,
         "steel": steel,
+        "method": method,
         "selected_force": None,
         "s7_force": None,
         "d2_force": None,
     }
 
-    base_s7 = None
-    if shape == "round":
-        if profile == "ffbe":
-            base_s7 = _force_round_ffbe(params)
-        elif profile == "concave":
-            base_s7 = _force_round_concave(params)
-        elif profile == "ffre":
-            base_s7 = _force_round_edge_radius(params, "R_edge")
-        elif profile == "compound":
-            base_s7 = _force_round_edge_radius(params, "R_maj_min")
-        elif profile == "cbe":
-            base_s7 = _force_round_cbe(params)
-    elif shape == "capsule":
-        if profile == "ffbe":
-            base_s7 = _force_capsule_ffbe(params)
-        elif profile == "concave":
-            base_s7 = _force_capsule_concave(params)
-        elif profile == "ffre":
-            base_s7 = _force_capsule_edge_radius(params, "R_edge")
-        elif profile == "cbe":
-            base_s7 = _force_capsule_cbe(params)
-    elif shape == "oval":
-        if profile == "ffbe":
-            base_s7 = _force_oval_ffbe(params)
-        elif profile in ("concave", "modified_oval"):
-            base_s7 = _force_oval_concave(params)
-        elif profile == "ffre":
-            base_s7 = _force_oval_edge_radius(params, "R_edge")
-        elif profile == "compound":
-            base_s7 = _force_oval_edge_radius(params, "R_min_min")
-        elif profile == "cbe":
-            base_s7 = _force_oval_cbe(params)
-    else:
-        return unsupported
-
+    base_s7 = _base_force_s7(params, method)
     if base_s7 is None:
         return unsupported
 
-    if _has_bisect(params):
+    # В Natoli риска снижает усилие на 20% для всех профилей.
+    # По TSM Manual (стр. 85 прим. 7 и стр. 90) для FFRE и FFBE риска не снижает усилие.
+    profile = params.get("profile")
+    apply_bisect = _has_bisect(params) and not (method == "tsm" and profile in ("ffre", "ffbe"))
+    if apply_bisect:
         base_s7 *= 0.80
 
     s7_force = round(base_s7)
@@ -417,6 +339,7 @@ def calculate_tip_force(params: dict) -> dict:
     return {
         "supported": True,
         "steel": steel,
+        "method": method,
         "selected_force": selected_force,
         "s7_force": s7_force,
         "d2_force": d2_force,

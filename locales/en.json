@@ -130,7 +130,8 @@
   },
   "press_tooling": {
     "title": "Press Tooling",
-    "punch_steel_type": "Punch steel type"
+    "punch_steel_type": "Punch steel type",
+    "calculation_method": "Calculation method"
   },
   "tip_force": {
     "title": "Tip force",
@@ -218,13 +219,45 @@
   },
   "help": {
     "button": "Help",
-    "title": "Profile Reference",
+    "title": "Reference",
+    "tab_catalog": "Profile Catalog",
+    "tab_tip_force": "Max Tip Force",
     "description": "Catalog of all 17 tablet shapes and cup profiles in TabletCAD with unified engineering symbols, input/calculated parameter roles, and exact 2D/3D construction models.",
     "shape_label": "Shape",
     "profile_label": "Profile",
     "compare": "Compare",
     "only_diff": "Only differences",
     "no_profile": "Select a profile"
+  },
+  "tip_force_ref": {
+    "intro": "Max Tip Force estimates the maximum recommended compression force before punch tip fatigue cracking. Under Press Tooling → Calculation method you can choose between two standards:",
+    "natoli_title": "Natoli",
+    "natoli_badge": "Default · Matches Natoli TabletCAD",
+    "natoli_desc": "Applies the industry ×1.35 factor over the TSM Table 18/19 baseline for S7 steel (verified across all 17 shapes & profiles). Applies −20% for scoring/bisect on all profiles and uses the peripheral-radius formula for Compound Cup.",
+    "tsm_title": "TSM Manual",
+    "tsm_badge": "Conservative · APhA 7th Ed., pp. 84–90",
+    "tsm_desc": "Strictly follows the Tableting Specification Manual (Tables 17–19): F = A × P with no ×1.35 factor, geometric arc-extension De/We for Compound Cup (Illustrations 3 & 5), and no scoring reduction on flat-faced FFRE/FFBE punches (p. 85 Note 7, p. 90).",
+    "table_title": "Calculation Summary by Profile",
+    "col_profile": "Profile",
+    "col_source": "TSM Manual Source",
+    "col_natoli": "Natoli",
+    "col_tsm": "TSM",
+    "row_con": "Concave (CON), Modified Oval (MOD)",
+    "row_con_src": "Table 18 (p. 87), SF = Dc / W",
+    "row_com": "Compound Cup (COM)",
+    "row_com_src": "Table 18 + Ill. 3 & 5 (pp. 86–88)",
+    "row_ffre": "Flat Face Radius Edge (FFRE)",
+    "row_ffre_src": "Section 4 (p. 90) & Table 18",
+    "row_ffbe": "Flat Face Bevel Edge (FFBE)",
+    "row_ffbe_src": "Table 19 (p. 89, 30° bevel)",
+    "row_cbe": "Concave Bevel Edge (CBE)",
+    "row_cbe_src": "Empirical model (not in TSM)",
+    "factors_title": "Shared Multipliers & Area",
+    "factor_steel": "Punch Steel (TSM pp. 84, 88): S7 / S1 = ×1.00; D2 / D3 / 440C = ×0.80 (−20%).",
+    "factor_bisect": "Scoring / Bisect (TSM p. 85 Note 7, p. 90): ×0.80 (−20%); in TSM mode FFRE & FFBE remain ×1.00 because peak stress is at the edge, not the center.",
+    "factor_area": "Cross-sectional Area A: exact analytical die-hole area (circle, stadium, or 4-arc oval/modified capsule).",
+    "formulas_toggle": "For engineers: exact TSM equations & constants",
+    "disclaimer": "Source: Tableting Specification Manual (APhA, 7th Edition), Section 4: Punch Cup Force Ratings, pp. 84–91 (FEA fatigue-limit ratings for S7/S1 steels). Use as an engineering guide and confirm final press limits with your tooling supplier."
   },
   "catalog": {
     "section_shape": "Shape",

@@ -10,6 +10,7 @@ BASE_DEFAULTS = {
     "tt": 4.39,         # Tablet Thickness
     "density": 1.19,    # Tablet Density
     "tip_force_steel": "S7",
+    "tip_force_method": "natoli",
 }
 
 # Дефолты для специфических профилей

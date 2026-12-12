@@ -130,7 +130,8 @@
   },
   "press_tooling": {
     "title": "压片模具",
-    "punch_steel_type": "冲头钢号"
+    "punch_steel_type": "冲头钢号",
+    "calculation_method": "计算标准"
   },
   "tip_force": {
     "title": "压片力",
@@ -218,13 +219,45 @@
   },
   "help": {
     "button": "参考",
-    "title": "片形参考目录",
+    "title": "参考手册",
+    "tab_catalog": "片形目录",
+    "tab_tip_force": "最大压片力 (Tip Force)",
     "description": "TabletCAD 全部 17 种药片形状与杯形轮廓目录：统一工程符号、输入与自动计算参数区分，以及精确的 2D/3D 几何构建说明。",
     "shape_label": "形状",
     "profile_label": "片形",
     "compare": "对比",
     "only_diff": "仅显示差异",
     "no_profile": "请选择片形"
+  },
+  "tip_force_ref": {
+    "intro": "最大压片力（Max Tip Force）用于估算冲头杯缘发生疲劳裂纹前的最大推荐压片力。可在「压片模具 → 计算标准」中切换两种标准：",
+    "natoli_title": "Natoli",
+    "natoli_badge": "默认 · 与 Natoli TabletCAD 一致",
+    "natoli_desc": "在 TSM 表 18/19 基准上对 S7 钢乘以 ×1.35（已按全部 17 种片形校准验证）。对所有带刻痕片形统一降低 20%，复合杯采用边缘半径简化公式。",
+    "tsm_title": "TSM Manual",
+    "tsm_badge": "保守标准 · APhA 第 7 版，第 84–90 页",
+    "tsm_desc": "严格遵循《压片规范手册》（表 17–19）：F = A × P（无 ×1.35），复合杯按外弧延伸几何 De/We 计算（图 3 与图 5），平面 FFRE/FFBE 刻痕不扣减压力（第 85 页注 7、第 90 页）。",
+    "table_title": "各片形计算公式汇总",
+    "col_profile": "片形",
+    "col_source": "TSM 手册出处",
+    "col_natoli": "Natoli",
+    "col_tsm": "TSM",
+    "row_con": "凹面 (CON)、改良椭圆 (MOD)",
+    "row_con_src": "表 18（第 87 页），SF = Dc / W",
+    "row_com": "复合杯 (COM)",
+    "row_com_src": "表 18 + 图 3 与图 5（第 86–88 页）",
+    "row_ffre": "平面圆弧边 (FFRE)",
+    "row_ffre_src": "第 4 章（第 90 页）与表 18",
+    "row_ffbe": "平面斜边 (FFBE)",
+    "row_ffbe_src": "表 19（第 89 页，30° 斜边）",
+    "row_cbe": "凹面斜边 (CBE)",
+    "row_cbe_src": "经验回归模型（TSM 无此表）",
+    "factors_title": "通用折减系数与截面积",
+    "factor_steel": "冲头钢号（TSM 第 84、88 页）：S7 / S1 = ×1.00；D2 / D3 / 440C = ×0.80（−20%）。",
+    "factor_bisect": "刻痕 / 刻字（TSM 第 85 页注 7、第 90 页）：×0.80（−20%）；在 TSM 模式下 FFRE 与 FFBE 保持 ×1.00（最大应力位于边缘而非中心）。",
+    "factor_area": "截面积 A：采用精确解析模孔面积（圆、标准胶囊或四圆弧椭圆/改良胶囊）。",
+    "formulas_toggle": "工程师详情：TSM 精确方程与常数",
+    "disclaimer": "参考依据：《Tableting Specification Manual》（APhA 第 7 版）第 4 章 Punch Cup Force Ratings（第 84–91 页，基于 S7/S1 钢 FEA 疲劳极限）。结果仅供工程参考，请结合模具供应商建议设定压片机过载保护。"
   },
   "catalog": {
     "section_shape": "形状",

@@ -414,6 +414,8 @@ class TabletPDFGenerator:
         tip_force_val = tip_force_data.get("selected_force")
         tip_force_str = str(int(round(float(tip_force_val)))) if tip_force_val is not None else "N/A"
         steel = self.params.get("tip_force_steel", "S7")
+        method_label = "TSM" if tip_force_data.get("method") == "tsm" else "Natoli"
+        tip_force_cell = f"{tip_force_str} kN ({method_label})" if tip_force_str != "N/A" else "N/A"
 
         b_type = str(self.params.get("b_type", "none") or "none").lower()
         shape = str(self.params.get("shape", "") or "").lower()
@@ -472,7 +474,7 @@ class TabletPDFGenerator:
                 ["Tablet Weight", f"{weight:.2f} mg"],
                 ["TIP FORCE DATA", ""],
                 ["Punch Steel Grade", steel],
-                ["Max Tip Force", f"{tip_force_str} kN" if tip_force_str != "N/A" else "N/A"],
+                ["Max Tip Force", tip_force_cell],
             ]
 
             table_styles = [
@@ -573,7 +575,7 @@ class TabletPDFGenerator:
         t2_data.extend([
             ["TIP FORCE DATA", ""],
             ["Punch Steel Grade", steel],
-            ["Max Tip Force", f"{tip_force_str} kN" if tip_force_str != "N/A" else "N/A"],
+            ["Max Tip Force", tip_force_cell],
         ])
         t2_styles.extend([
             ("BACKGROUND", (0,row_idx), (-1,row_idx), colors.whitesmoke),

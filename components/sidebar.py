@@ -488,6 +488,15 @@ def create_sidebar():
                     ],
                     BASE_DEFAULTS["tip_force_steel"],
                 ),
+                make_select_input(
+                    "input-tip-force-method",
+                    "Calculation method",
+                    [
+                        {"label": "Natoli", "value": "natoli"},
+                        {"label": "TSM", "value": "tsm"},
+                    ],
+                    BASE_DEFAULTS["tip_force_method"],
+                ),
             ],
             id="press-tooling-table-block",
             className="dimensions-table-block",
