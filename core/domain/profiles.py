@@ -79,28 +79,43 @@ def get_ffbe_profile(rho_arr, span, dc, r_blend, angle_deg):
 
 
 def get_compound_profile(x_arr, r1, r2, dc, span):
-    z1 = dc - r1
-    if span <= 0 or r1 <= 0 or r2 <= 0:
+    if span <= 0 or dc <= 0:
         return np.zeros_like(x_arr)
+    r_sph = (span**2 + dc**2) / (2.0 * dc)
+    if r1 <= 0 or r2 <= 0 or r1 < r2 - 1e-9:
+        return get_concave_profile(x_arr, r_sph, dc)
+    if abs(r1 - r2) <= 1e-9:
+        return get_concave_profile(x_arr, r_sph, dc)
+
+    z1 = dc - r1
     k = ((r1 - r2) ** 2 - r2**2 + span**2 - z1**2) / 2.0
     m = (k / span) - span
     n = z1 / span
     a, b, c = n**2 + 1.0, 2 * m * n, m**2 - r2**2
     discr = b**2 - 4 * a * c
     if discr < 0:
-        return np.maximum(0, dc * (1 - (x_arr / max(1e-6, span)) ** 2))
+        return get_concave_profile(x_arr, r_sph, dc)
 
     zc = (-b + np.sqrt(discr)) / (2 * a)
     xc = (k + z1 * zc) / span
-    xt = xc * r1 / (r1 - r2) if r1 != r2 else span
-    x_abs = np.abs(x_arr)
+    xt = xc * r1 / (r1 - r2)
 
+    # Проверяем физическую корректность сопряжения двух дуг:
+    # точка перехода xt в пределах [0, span], центр малой дуги xc >= 0,
+    # а её вершина не вылетает выше заявленной глубины чаши dc.
+    if xt < -1e-6 or xt > span + 1e-6 or xc < -1e-6 or (zc + r2) > dc + 1e-3:
+        return get_concave_profile(x_arr, r_sph, dc)
+
+    x_abs = np.abs(x_arr)
     z_prof = np.zeros_like(x_arr)
     mask_center = x_abs <= xt
     mask_edge = (x_abs > xt) & (x_abs <= span)
     z_prof[mask_center] = z1 + np.sqrt(np.maximum(0, r1**2 - x_abs[mask_center] ** 2))
     z_prof[mask_edge] = zc + np.sqrt(np.maximum(0, r2**2 - (x_abs[mask_edge] - xc) ** 2))
-    return np.maximum(0, z_prof)
+    z_prof = np.maximum(0, z_prof)
+    if z_prof.size > 0 and float(np.max(z_prof)) > dc + 1e-3:
+        return get_concave_profile(x_arr, r_sph, dc)
+    return z_prof
 
 
 def _require_params(params, keys):

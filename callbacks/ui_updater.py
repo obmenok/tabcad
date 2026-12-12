@@ -713,6 +713,31 @@ def clamp_main_axes_non_negative(w, l, is_loading):
     return out_w, out_l
 
 
+def _flat_profile_inset(profile, dc_val, r_edge, blend_r, bev_a):
+    inset = 0.0
+    if profile == "ffre":
+        r_edge_val = PROFILE_DEFAULTS["ffre"]["r_edge"] if r_edge is None else max(0.01, float(r_edge))
+        r_eff = max(dc_val, r_edge_val)
+        disc = r_eff**2 - (r_eff - dc_val) ** 2
+        inset = float(np.sqrt(max(0.0, disc)))
+    elif profile == "ffbe":
+        rb = PROFILE_DEFAULTS["ffbe"]["blend_r"] if blend_r is None else max(0.01, min(float(blend_r), dc_val))
+        bev_a_val = PROFILE_DEFAULTS["ffbe"]["bev_a"] if bev_a is None else min(60.0, max(1.0, float(bev_a)))
+        alpha = np.radians(bev_a_val)
+        if 1e-6 < alpha < (np.pi / 2 - 1e-6):
+            tan_a = np.tan(alpha)
+            sin_a = np.sin(alpha)
+            if abs(tan_a) > 1e-9 and abs(sin_a) > 1e-9:
+                inset = float((dc_val - rb) / tan_a + rb / sin_a)
+    return inset
+
+
+def _max_land_for_width(w_val):
+    w_safe = max(0.1, float(w_val))
+    margin = 0.10 if w_safe >= 0.25 else 0.02
+    return round(max(0.0, w_safe / 2.0 - margin), 4)
+
+
 @callback(
     [Output("input-re", "value"), Output("input-rs", "value")],
     [
@@ -743,82 +768,50 @@ def sync_end_side_radii(shape, is_modified, profile, w, l, land, dc, r_edge, ble
     if shape not in ("oval", "capsule"):
         return dash.no_update, dash.no_update
     if shape == "capsule" and not is_mod:
-        return round(max(0.01, w / 2), 2), 0.0
+        target_re = round(max(0.01, float(w) / 2.0), 2)
+        return _out_if_changed(target_re, re), _out_if_changed(0.0, rs)
 
-    w = max(0.1, w)
-    l = max(w, l)
-    land_val = 0.01 if land is None else max(0.01, land)
-    dc_val = 0.01 if dc is None else max(0.01, dc)
+    w = max(0.1, float(w))
+    l = max(w, float(l))
+    land_val = BASE_DEFAULTS["land"] if land is None else min(max(0.0, float(land)), _max_land_for_width(w))
+    dc_val = 0.01 if dc is None else max(0.01, float(dc))
     trigger = ctx.triggered_id
     is_capsule_mod_concave = shape == "capsule" and is_mod and profile in ("concave", "cbe")
     is_oval_flat = shape == "oval" and profile in ("ffre", "ffbe")
 
-    # Bounds for End Radius / Side Radius.
-    re_min = 0.1 if is_capsule_mod_concave else 0.01
+    # Жёсткий геометрический потолок: Re всегда строго < W/2 (иначе знаменатель W - 2*Re <= 0 -> Rs = inf).
+    re_max = round(max(0.02, w / 2.0 - 0.01), 4)
+    re_min_base = 0.1 if is_capsule_mod_concave else 0.01
+    re_min = min(re_max, max(re_min_base, round(land_val + 0.02, 4)))
     if is_oval_flat:
-        inset = 0.0
-        if profile == "ffre":
-            r_edge_val = 0.01 if r_edge is None else max(0.01, r_edge)
-            disc = r_edge_val**2 - (r_edge_val - dc_val) ** 2
-            inset = np.sqrt(max(0.0, disc))
-        else:  # ffbe
-            rb = 0.01 if blend_r is None else max(0.01, min(blend_r, dc_val))
-            bev_a_val = 40.0 if bev_a is None else min(60.0, bev_a)
-            alpha = np.radians(bev_a_val)
-            if 1e-6 < alpha < (np.pi / 2 - 1e-6):
-                tan_a = np.tan(alpha)
-                sin_a = np.sin(alpha)
-                if abs(tan_a) > 1e-9 and abs(sin_a) > 1e-9:
-                    inset = (dc_val - rb) / tan_a + rb / sin_a
-        # Re_flat = Re - Land - inset must stay > 0 for non-degenerate flat platform.
-        re_min = max(re_min, land_val + inset + 0.01)
-    re_max = max(re_min, w / 2 - 0.01)
+        inset = _flat_profile_inset(profile, dc_val, r_edge, blend_r, bev_a)
+        # Re_flat = Re - Land - inset > 0, но Re никогда не превышает re_max = W/2 - 0.01.
+        re_min = min(re_max, max(re_min, round(land_val + inset + 0.01, 4)))
 
     def _rs_from_re(re_val):
-        den = w - 2 * re_val
+        den = w - 2.0 * re_val
         if den <= 1e-8:
             return float("inf")
-        num = (l / 2 - re_val) ** 2 + (w / 2) ** 2 - re_val**2
-        return num / den
+        num = (l / 2.0 - re_val) ** 2 + (w / 2.0) ** 2 - re_val**2
+        return float(num / den)
 
-    rs_min = max(l / 2 + 0.01, _rs_from_re(re_min))
+    rs_min = max(l / 2.0 + 0.01, _rs_from_re(re_min))
     rs_max = max(rs_min, _rs_from_re(re_max))
 
-    re_val = re_max if re is None else re
+    re_val = re_max if re is None else float(re)
     re_val = min(max(re_min, re_val), re_max)
-
-    apply_rs_re_bounds = is_capsule_mod_concave or is_oval_flat
 
     if trigger == "input-rs":
         if rs is None:
             return dash.no_update, dash.no_update
-        rs_val = rs
-        rs_out = dash.no_update
-        if apply_rs_re_bounds:
-            rs_val_clamped = min(max(rs_min, rs_val), rs_max)
-            if abs(rs_val_clamped - rs_val) > 1e-9:
-                rs_out = round(rs_val_clamped, 4)
-            rs_val = rs_val_clamped
-        elif rs_val <= l / 2 + 1e-6:
-            return dash.no_update, dash.no_update
-        denom = 2 * rs_val - l
-        new_re = (rs_val * w - (w / 2) ** 2 - (l / 2) ** 2) / denom if denom > 1e-8 else -1
-        if new_re <= 0:
-            new_re = re_min
+        rs_val = min(max(rs_min, float(rs)), rs_max)
+        denom = 2.0 * rs_val - l
+        new_re = (rs_val * w - (w / 2.0) ** 2 - (l / 2.0) ** 2) / denom if denom > 1e-8 else re_min
         new_re = min(max(re_min, new_re), re_max)
-        # Do not overwrite the field currently being typed by the user.
-        return round(new_re, 4), rs_out
+        return _out_if_changed(new_re, re), _out_if_changed(rs_val, rs)
 
-    rs_calc = _rs_from_re(re_val)
-    rs_calc = max(l / 2 + 0.01, rs_calc)
-    if apply_rs_re_bounds:
-        rs_calc = min(max(rs_min, rs_calc), rs_max)
-        re_out = dash.no_update
-        if re is None or abs(re_val - re) > 1e-9:
-            re_out = round(re_val, 4)
-        return re_out, round(rs_calc, 4)
-    # Keep typed End Radius untouched; update only dependent Side Radius.
-    return dash.no_update, round(rs_calc, 4)
+    rs_calc = min(max(rs_min, _rs_from_re(re_val)), rs_max)
+    return _out_if_changed(re_val, re), _out_if_changed(rs_calc, rs)
 
 
 @callback(
@@ -1022,56 +1015,66 @@ def sync_physical_params(hb, tt, dc, w, land, is_loading, shape, profile, bev_d,
     if any(v is None for v in [hb, tt, dc, w]):
         return dash.no_update, dash.no_update
     # RULE: Diameter/width (W) limits Tt and Dc
+    land_val = BASE_DEFAULTS["land"] if land is None else min(max(0.0, float(land)), _max_land_for_width(w))
+    current_dc = max(0.01, float(dc))
     if shape == "round":
-        land_val = land if land is not None else 0.08
-        concave_span = max(0.01, w / 2 - land_val - 0.01)
-        max_dc = round(concave_span, 4)
+        concave_span = max(0.01, float(w) / 2.0 - land_val)
+        max_dc = min(round(concave_span, 4), round(max(0.01, (float(w) - 0.01) / 2.0), 4))
 
         # 1. Cup Depth (Dc) profile max
         if profile == "ffre":
             r_edge_val = r_edge if r_edge is not None else PROFILE_DEFAULTS["ffre"]["r_edge"]
             ffre_max = _ffre_dc_max_from_r_edge(concave_span, r_edge_val)
-            if ffre_max is not None: max_dc = min(max_dc, round(ffre_max, 4))
+            if ffre_max is not None:
+                max_dc = min(max_dc, round(max(0.01, ffre_max), 4))
         elif profile == "ffbe":
             blend_r_val = blend_r if blend_r is not None else PROFILE_DEFAULTS["ffbe"]["blend_r"]
-            bev_a_val = bev_a if bev_a is not None else PROFILE_DEFAULTS["cbe"]["bev_a"]
+            bev_a_val = bev_a if bev_a is not None else PROFILE_DEFAULTS["ffbe"]["bev_a"]
             ffbe_max = _ffbe_dc_max_from_ref_flat(concave_span, blend_r_val, bev_a_val)
-            if ffbe_max is not None: max_dc = min(max_dc, round(ffbe_max, 4))
+            if ffbe_max is not None:
+                max_dc = min(max_dc, round(max(0.01, ffbe_max), 4))
         elif profile == "cbe":
-            b_d = bev_d if bev_d is not None else 0.51
-            bev_a_val = bev_a if bev_a is not None else PROFILE_DEFAULTS["cbe"]["bev_a"]
+            bev_a_val = min(60.0, max(1.0, float(bev_a if bev_a is not None else PROFILE_DEFAULTS["cbe"]["bev_a"])))
+            b_d_raw = float(bev_d if bev_d is not None else PROFILE_DEFAULTS["cbe"]["bev_d"])
+            b_d = min(b_d_raw, _cbe_max_bevel_depth(concave_span, bev_a_val, max_dc))
             cbe_max, _ = _round_cbe_tangent_limits(concave_span, b_d, bev_a_val)
-            if cbe_max is not None: max_dc = min(max_dc, round(cbe_max, 4))
+            if cbe_max is not None:
+                max_dc = min(max_dc, round(max(0.01, cbe_max), 4))
         elif profile == "compound":
             r_mm_val = r_mm if r_mm is not None else PROFILE_DEFAULTS["compound"]["r_maj_maj"]
             r_mn_val = r_mn if r_mn is not None else PROFILE_DEFAULTS["compound"]["r_maj_min"]
             _, c_max = _compound_dc_bounds(concave_span, r_mm_val, r_mn_val)
-            if c_max is not None: max_dc = min(max_dc, round(c_max, 4))
+            if c_max is not None:
+                max_dc = min(max_dc, round(max(0.01, c_max), 4))
 
-        current_dc = min(dc, max_dc)
-    else:
-        current_dc = dc
+        current_dc = min(current_dc, max_dc)
 
-    # 2. Tablet Thickness (Tt) limit for ALL shapes
-    if tt > w:
-        tt = w
-        hb = round(tt - 2 * current_dc, 4)
+    hb_val = float(hb)
+    tt_val = float(tt)
+    w_val = max(0.1, float(w))
+
+    # 2. Tablet Thickness (Tt) limit: Tt <= W
+    if tt_val > w_val:
+        tt_val = w_val
+        hb_val = round(tt_val - 2.0 * current_dc, 4)
 
     # 3. Trigger handling
     if trigger == "input-tt":
-        if tt > w: tt = w
-        new_hb = round(tt - 2 * current_dc, 4)
+        if tt_val > w_val:
+            tt_val = w_val
+        new_hb = round(tt_val - 2.0 * current_dc, 4)
         if new_hb < 0.01:
-            return 0.01, round(2 * current_dc + 0.01, 4)
-        return new_hb, tt
+            return _out_if_changed(0.01, hb), _out_if_changed(round(2.0 * current_dc + 0.01, 4), tt)
+        return _out_if_changed(new_hb, hb), _out_if_changed(tt_val, tt)
 
-    if trigger in ("input-hb", "input-dc", "input-w"):
-        if hb + 2 * current_dc > w:
-            tt = w
-            hb = round(tt - 2 * current_dc, 4)
+    if trigger in ("input-hb", "input-dc", "input-w", "input-land"):
+        if hb_val + 2.0 * current_dc > w_val:
+            tt_val = w_val
+            hb_val = round(tt_val - 2.0 * current_dc, 4)
 
-        hb_final = max(0.01, hb)
-        return hb_final, round(hb_final + 2 * current_dc, 4)
+        hb_final = max(0.01, hb_val)
+        tt_final = round(hb_final + 2.0 * current_dc, 4)
+        return _out_if_changed(hb_final, hb), _out_if_changed(tt_final, tt)
 
     return dash.no_update, dash.no_update
 
@@ -1300,11 +1303,29 @@ def _calc_dc_from_cbe_rc(span, rc, bev_d, bev_a):
 def _compound_dc_bounds(span, r_maj, r_min):
     if span <= 0 or r_maj is None or r_min is None:
         return None, None
-    if r_maj < span or r_min < span:
+    if r_maj < span:
         return None, None
-    d_min = r_maj - np.sqrt(max(0.0, r_maj**2 - span**2))
-    d_max = r_min - np.sqrt(max(0.0, r_min**2 - span**2))
+    d_min = float(r_maj - np.sqrt(max(0.0, r_maj**2 - span**2)))
+    if r_min >= span:
+        d_max = float(r_min - np.sqrt(max(0.0, r_min**2 - span**2)))
+    else:
+        # Когда краевой радиус r_min < span (например, Oval COM), дуга r_min смещена к краю,
+        # а верхняя граница глубины определяется её радиусом и полушириной span.
+        d_max = float(min(span, max(0.01, r_min)))
     return d_min, d_max
+
+
+def _cbe_max_bevel_depth(span, bev_a_deg, dc_hard_max):
+    alpha = np.radians(min(60.0, max(1.0, float(bev_a_deg))))
+    tan_a = float(np.tan(alpha))
+    tan_half = float(np.tan(alpha / 2.0))
+    if tan_a <= 1e-9 or tan_half <= 1e-9:
+        return 0.01
+    # Оставляем внутренний радиус чаши r_in достаточным, чтобы касательная сфера имела высоту >= 0.01 мм.
+    r_in_req = min(span * 0.75, max(0.05, 0.012 / tan_half))
+    bev_d_span = max(0.01, (span - r_in_req) * tan_a)
+    bev_d_dc = max(0.01, dc_hard_max - 0.01)
+    return round(max(0.01, min(bev_d_span, bev_d_dc)), 4)
 
 
 def _round_cbe_tangent_limits(span, bev_d, bev_a_deg):
@@ -1332,15 +1353,25 @@ def _round_cbe_tangent_limits(span, bev_d, bev_a_deg):
 
 
 def _ffre_dc_max_from_r_edge(span, r_edge):
-    if span <= 0 or r_edge is None or r_edge < span:
+    if span <= 0 or r_edge is None:
         return None
-    return r_edge - np.sqrt(max(0.0, r_edge**2 - span**2))
+    r_val = max(0.01, float(r_edge))
+    if r_val < span:
+        return r_val
+    return float(r_val - np.sqrt(max(0.0, r_val**2 - span**2)))
+
+
+def _ffbe_max_blend_r(span, bev_a_deg, ref_flat_min=0.1):
+    alpha = np.radians(min(60.0, max(1.0, float(bev_a_deg))))
+    sin_a = float(np.sin(alpha))
+    d_inset_max = max(0.02, span - min(ref_flat_min / 2.0, span * 0.4))
+    return round(max(0.01, d_inset_max * sin_a - 0.005), 4)
 
 
 def _ffbe_dc_max_from_ref_flat(span, blend_r, bev_a_deg, ref_flat_min=0.1):
     if span <= 0 or blend_r is None or bev_a_deg is None:
         return None
-    alpha = np.radians(bev_a_deg)
+    alpha = np.radians(min(60.0, max(1.0, float(bev_a_deg))))
     if alpha <= 1e-6 or alpha >= np.pi / 2 - 1e-6:
         return None
     tan_a = np.tan(alpha)
@@ -1348,21 +1379,64 @@ def _ffbe_dc_max_from_ref_flat(span, blend_r, bev_a_deg, ref_flat_min=0.1):
     if abs(tan_a) <= 1e-9 or abs(sin_a) <= 1e-9:
         return None
 
-    rb = max(0.0, blend_r)
-    # For round/capsule front view in FFBE:
+    rb = max(0.01, float(blend_r))
+    # For round/capsule/oval front view in FFBE:
     # r_flat = span - D_inset, RefFlat = 2*r_flat.
     # Keep RefFlat >= ref_flat_min  =>  D_inset <= span - ref_flat_min/2.
-    d_inset_max = span - ref_flat_min / 2.0
+    d_inset_max = max(0.02, span - min(ref_flat_min / 2.0, span * 0.4))
     rhs = d_inset_max - rb / sin_a
     dc_max = rb + tan_a * rhs
-    return dc_max
+    return max(0.01, float(dc_max))
+
+
+def _clamp_compound_pair(span_axis, r1, r2, dc_cur, dc_hard_max, trig_r1, trig_r2):
+    """Ensure compound radii (r1 >= r2) and return feasible (r1, r2, d_min, d_max) for span_axis."""
+    r1 = max(0.01, float(r1))
+    r2 = max(0.01, float(r2))
+    dc_ref = min(max(0.01, float(dc_cur)), dc_hard_max)
+
+    # Минимальный центральный радиус r1: не меньше span_axis и не меньше сферы для dc_hard_max.
+    r1_min_hard = max(
+        span_axis + 0.01,
+        (span_axis**2 + dc_hard_max**2) / (2.0 * max(0.01, dc_hard_max)),
+    )
+    if trig_r1:
+        # При ручном вводе R_maj_maj / R_min_maj не даём уронить его ниже сферы текущей глубины dc_ref,
+        # чтобы 3D-купол не взрывался и не сдвигал Dc без необходимости.
+        r_sph_cur = (span_axis**2 + dc_ref**2) / (2.0 * dc_ref)
+        r1_floor = max(r1_min_hard, r_sph_cur)
+        if r1 < r1_floor:
+            r1 = round(float(np.ceil(r1_floor / 0.01) * 0.01), 4)
+    elif r1 < r1_min_hard:
+        r1 = round(float(np.ceil(r1_min_hard / 0.01) * 0.01), 4)
+
+    if trig_r2:
+        r2 = min(r2, r1)
+    elif r1 < r2:
+        r1 = r2
+
+    d_min, d_max = _compound_dc_bounds(span_axis, r1, r2)
+    if d_min is None or d_max is None:
+        return r1, r2, 0.01, dc_hard_max
+
+    if d_max < d_min:
+        if trig_r2:
+            r2 = round(min(r1, float(np.ceil(d_min / 0.01) * 0.01)), 4)
+        else:
+            r2 = round(min(r1, max(r2, float(np.ceil(d_min / 0.01) * 0.01))), 4)
+        d_min, d_max = _compound_dc_bounds(span_axis, r1, r2)
+
+    lo = max(0.01, float(d_min))
+    hi = min(dc_hard_max, max(lo, float(d_max)))
+    return r1, r2, lo, hi
 
 
 def _clamp_to_step_range(value, lo, hi, step=0.01):
     if value is None or lo is None or hi is None:
         return None
-    lo_v, hi_v = (lo, hi) if lo <= hi else (hi, lo)
-    v = min(max(value, lo_v), hi_v)
+    lo_v = max(0.01, float(min(lo, hi)))
+    hi_v = max(lo_v, float(max(lo, hi)))
+    v = min(max(float(value), lo_v), hi_v)
     # Keep number on UI step-grid to avoid browser "nearest valid values" error.
     k = np.floor((v + 1e-12) / step) if v >= hi_v else np.round(v / step)
     v_step = float(k * step)
@@ -1370,7 +1444,7 @@ def _clamp_to_step_range(value, lo, hi, step=0.01):
     # If rounded point escaped above hi due step-grid, move one step down.
     if v_step > hi_v:
         v_step = max(lo_v, v_step - step)
-    return round(v_step, 4)
+    return round(max(0.01, v_step), 4)
 
 
 @callback(
@@ -1382,6 +1456,11 @@ def _clamp_to_step_range(value, lo, hi, step=0.01):
         Output("input-r-maj-maj", "value", allow_duplicate=True),
         Output("input-r-maj-min", "value", allow_duplicate=True),
         Output("input-bev-a", "value", allow_duplicate=True),
+        Output("input-land", "value", allow_duplicate=True),
+        Output("input-bev-d", "value", allow_duplicate=True),
+        Output("input-blend-r", "value", allow_duplicate=True),
+        Output("input-r-min-maj", "value", allow_duplicate=True),
+        Output("input-r-min-min", "value", allow_duplicate=True),
     ],
     [
         Input("shape-dropdown", "value"),
@@ -1394,6 +1473,8 @@ def _clamp_to_step_range(value, lo, hi, step=0.01):
         Input("input-r-edge", "value"),
         Input("input-r-maj-maj", "value"),
         Input("input-r-maj-min", "value"),
+        Input("input-r-min-maj", "value"),
+        Input("input-r-min-min", "value"),
         Input("input-bev-d", "value"),
         Input("input-bev-a", "value"),
         Input("input-dc", "value"),
@@ -1408,125 +1489,238 @@ def _clamp_to_step_range(value, lo, hi, step=0.01):
         State("input-rc-maj", "value"),
         State("input-r-maj-maj", "value"),
         State("input-r-maj-min", "value"),
+        State("input-r-min-maj", "value"),
+        State("input-r-min-min", "value"),
         State("input-bev-a", "value"),
+        State("input-land", "value"),
+        State("input-bev-d", "value"),
+        State("input-blend-r", "value"),
     ],
     prevent_initial_call=True,
 )
-def sync_cup_radii_depth(shape, profile, is_modified, w, l, land, blend_r, r_edge, r_maj_maj, r_maj_min, bev_d, bev_a, dc, rc_min, rc_maj, is_loading, w_s, dc_s, rc_min_s, rc_maj_s, r_mm_s, r_mn_s, bev_a_s):
+def sync_cup_radii_depth(
+    shape,
+    profile,
+    is_modified,
+    w,
+    l,
+    land,
+    blend_r,
+    r_edge,
+    r_maj_maj,
+    r_maj_min,
+    r_min_maj,
+    r_min_min,
+    bev_d,
+    bev_a,
+    dc,
+    rc_min,
+    rc_maj,
+    is_loading,
+    w_s,
+    dc_s,
+    rc_min_s,
+    rc_maj_s,
+    r_mm_s,
+    r_mn_s,
+    r_min_maj_s,
+    r_min_min_s,
+    bev_a_s,
+    land_s,
+    bev_d_s,
+    blend_r_s,
+):
     if is_loading:
-        return [dash.no_update] * 7
+        return [dash.no_update] * 12
 
     trig = ctx.triggered_id
 
     # --- ГЛОБАЛЬНЫЕ ПРАВИЛА ВАЛИДАЦИИ ---
-    # 1. Если поле стерто (None), восстанавливаем из State.
-    w_f = w if w is not None else (w_s or BASE_DEFAULTS["W"])
-    dc_f = dc if dc is not None else (dc_s or BASE_DEFAULTS["dc"])
-    r_mm_f = r_maj_maj if r_maj_maj is not None else (r_mm_s or PROFILE_DEFAULTS["compound"]["r_maj_maj"])
-    r_mn_f = r_maj_min if r_maj_min is not None else (r_mn_s or PROFILE_DEFAULTS["compound"]["r_maj_min"])
-    bev_a_f = bev_a if bev_a is not None else (bev_a_s or PROFILE_DEFAULTS["cbe"]["bev_a"])
+    # 1. Если поле стерто (None), восстанавливаем из State или defaults.
+    w_f = w if w is not None else (w_s if w_s is not None else BASE_DEFAULTS["W"])
+    dc_f = dc if dc is not None else (dc_s if dc_s is not None else BASE_DEFAULTS["dc"])
+    r_mm_f = r_maj_maj if r_maj_maj is not None else (r_mm_s if r_mm_s is not None else PROFILE_DEFAULTS["compound"]["r_maj_maj"])
+    r_mn_f = r_maj_min if r_maj_min is not None else (r_mn_s if r_mn_s is not None else PROFILE_DEFAULTS["compound"]["r_maj_min"])
+    r_min_maj_f = r_min_maj if r_min_maj is not None else (r_min_maj_s if r_min_maj_s is not None else PROFILE_DEFAULTS["compound"]["r_min_maj"])
+    r_min_min_f = r_min_min if r_min_min is not None else (r_min_min_s if r_min_min_s is not None else PROFILE_DEFAULTS["compound"]["r_min_min"])
+    default_bev_a = PROFILE_DEFAULTS["ffbe"]["bev_a"] if profile == "ffbe" else PROFILE_DEFAULTS["cbe"]["bev_a"]
+    bev_a_f = bev_a if bev_a is not None else (bev_a_s if bev_a_s is not None else default_bev_a)
+    land_f = land if land is not None else (land_s if land_s is not None else BASE_DEFAULTS["land"])
+    bev_d_f = bev_d if bev_d is not None else (bev_d_s if bev_d_s is not None else PROFILE_DEFAULTS["cbe"]["bev_d"])
+    blend_r_f = blend_r if blend_r is not None else (blend_r_s if blend_r_s is not None else PROFILE_DEFAULTS["ffbe"]["blend_r"])
 
-    # 2. Ограничение Bevel Angle (Max 60) - СКВОЗНОЕ ДЛЯ ВСЕХ ФОРМ
-    if bev_a_f > 60.0:
-        bev_a_f = 60.0
+    # 2. Ограничение Bevel Angle (1..60°) — сквозное для всех форм.
+    bev_a_f = min(60.0, max(1.0, float(bev_a_f)))
     # -----------------------------------
 
-    w_val = max(0.1, w_f)
-    l_val = max(w_val, w_val if l is None else l)
-    land_val = 0.08 if land is None else max(0.0, land)
-    s_min = max(0.001, w_val / 2 - land_val)
-    s_maj = max(0.001, l_val / 2 - land_val)
-    is_mod = bool(is_modified)
+    w_val = max(0.1, float(w_f))
+    l_val = max(w_val, w_val if l is None else float(l))
+
+    # 3. Ограничение Land сверху, чтобы чаша никогда не схлопывалась в 0 (span >= 0.10 мм).
+    land_max = _max_land_for_width(w_val)
+    land_val = min(max(0.0, float(land_f)), land_max)
+
+    s_min = max(0.01, w_val / 2.0 - land_val)
+    s_maj = max(0.01, l_val / 2.0 - land_val)
+    concave_span = s_min
+
+    # Общий геометрический потолок глубины чаши:
+    # Dc <= span; для Round дополнительно 2*Dc + Hb_min <= W => Dc <= (W - 0.01)/2.
+    dc_hard_max = round(concave_span, 4)
+    if shape == "round":
+        dc_hard_max = min(dc_hard_max, round(max(0.01, (w_val - 0.01) / 2.0), 4))
 
     editable_min = (
         (shape == "round" and profile in ("concave", "cbe"))
         or (shape == "capsule" and profile in ("concave", "cbe"))
     )
     editable_maj = False
-    is_round_concave = shape == "round" and profile == "concave"
-    is_capsule_concave = shape == "capsule" and profile == "concave"
-    is_oval_concave = shape == "oval" and profile == "concave"
+    is_concave = profile == "concave"
 
-    # Ограничение Cup Depth
-    min_dc = 0.01
-    if profile == "cbe":
-        min_dc = round((bev_d if bev_d is not None else 0.51) + 0.01, 4)
-    if dc_f < min_dc: dc_f = min_dc
+    dc_f = max(0.01, float(dc_f))
 
-    # Round/Capsule/Oval Concave constraints
-    concave_span = max(0.0, w_val / 2 - land_val)
-    if is_round_concave or is_capsule_concave or is_oval_concave:
-        if dc_f > concave_span:
-            dc_f = _clamp_to_step_range(concave_span, 0.01, concave_span, step=0.01)
+    # --- Ограничения по профилям ---
+    if is_concave:
+        if dc_f > dc_hard_max:
+            dc_f = _clamp_to_step_range(dc_hard_max, 0.01, dc_hard_max, step=0.01)
 
         if trig == "input-rc-min" and rc_min is not None:
             if rc_min < concave_span:
                 rc_min = round(float(np.ceil(concave_span / 0.01) * 0.01), 4)
             new_dc = _calc_dc_from_rc(s_min, rc_min)
-            if new_dc is not None: dc_f = new_dc
+            if new_dc is not None:
+                dc_f = min(max(0.01, new_dc), dc_hard_max)
 
-    # CBE tangent limits
-    if shape in ("round", "capsule") and profile == "cbe":
-        b_d = 0.51 if bev_d is None else bev_d
-        dc_max_tan, rc_min_tan = _round_cbe_tangent_limits(concave_span, b_d, bev_a_f)
-        if dc_max_tan is not None and dc_f > dc_max_tan:
-            dc_f = _clamp_to_step_range(dc_max_tan, 0.01, dc_max_tan, step=0.01)
+    elif profile == "cbe":
+        # Единые ограничения CBE для Round, Capsule, Modified Capsule и Oval:
+        # сначала не даём фаске перехлестнуть центр чаши (r_in > 0), затем ограничиваем Dc по касательной.
+        bev_d_max = _cbe_max_bevel_depth(concave_span, bev_a_f, dc_hard_max)
+        if bev_d_f > bev_d_max or bev_d_f < 0.01:
+            bev_d_f = _clamp_to_step_range(bev_d_f, 0.01, bev_d_max, step=0.01)
+        min_dc = round(bev_d_f + 0.01, 4)
 
-        if trig == "input-rc-min" and rc_min is not None and rc_min_tan is not None:
+        dc_max_tan, rc_min_tan = _round_cbe_tangent_limits(concave_span, bev_d_f, bev_a_f)
+        dc_hi = min(dc_hard_max, dc_max_tan) if dc_max_tan is not None else dc_hard_max
+        if dc_hi < min_dc:
+            dc_hi = max(0.01, dc_hi)
+            bev_d_f = round(max(0.01, dc_hi - 0.01), 4)
+            min_dc = round(bev_d_f + 0.01, 4)
+
+        if trig == "input-rc-min" and editable_min and rc_min is not None and rc_min_tan is not None:
             if rc_min < rc_min_tan:
                 rc_min = round(float(np.ceil(rc_min_tan / 0.01) * 0.01), 4)
-            new_dc = _calc_dc_from_cbe_rc(s_min, rc_min, b_d, bev_a_f)
-            if new_dc is not None: dc_f = new_dc
+            new_dc = _calc_dc_from_cbe_rc(s_min, rc_min, bev_d_f, bev_a_f)
+            if new_dc is not None:
+                dc_f = new_dc
 
-    # Compound Cup bounds (Round)
-    if shape == "round" and profile == "compound":
-        d_min, d_max = _compound_dc_bounds(concave_span, r_mm_f, r_mn_f)
-        if d_min is not None and d_max is not None:
-            lo, hi = (min(d_min, d_max), max(d_min, d_max))
-            if dc_f < lo: dc_f = lo
-            if dc_f > hi: dc_f = hi
+        if dc_f < min_dc:
+            dc_f = min_dc
+        if dc_f > dc_hi:
+            dc_f = _clamp_to_step_range(dc_hi, min_dc, dc_hi, step=0.01)
 
-    # Flat Face constraints (FFRE/FFBE)
-    if profile == "ffre":
+    elif profile in ("compound", "modified_oval"):
+        if shape == "oval" and profile == "compound":
+            # Oval COM: проверяем обе оси — длинную (R_maj_maj/min по s_maj) и короткую (R_min_maj/min по s_min).
+            r_mm_f, r_mn_f, lo_maj, hi_maj = _clamp_compound_pair(
+                s_maj, r_mm_f, r_mn_f, dc_f, dc_hard_max,
+                trig == "input-r-maj-maj", trig == "input-r-maj-min",
+            )
+            r_min_maj_f, r_min_min_f, lo_min, hi_min = _clamp_compound_pair(
+                s_min, r_min_maj_f, r_min_min_f, dc_f, dc_hard_max,
+                trig == "input-r-min-maj", trig == "input-r-min-min",
+            )
+            lo = max(0.01, lo_maj, lo_min)
+            hi = min(dc_hard_max, hi_maj, hi_min)
+            if lo > hi:
+                dc_f = round(max(0.01, hi), 4)
+                # Подтягиваем центральные радиусы так, чтобы обе оси сошлись на dc_f.
+                r_maj_need = (s_maj**2 + dc_f**2) / (2.0 * dc_f)
+                r_min_need = (s_min**2 + dc_f**2) / (2.0 * dc_f)
+                if r_mm_f < r_maj_need:
+                    r_mm_f = round(float(np.ceil(r_maj_need / 0.01) * 0.01), 4)
+                if r_min_maj_f < r_min_need:
+                    r_min_maj_f = round(float(np.ceil(r_min_need / 0.01) * 0.01), 4)
+            else:
+                if dc_f < lo:
+                    dc_f = round(lo, 4)
+                if dc_f > hi:
+                    dc_f = round(hi, 4)
+        else:
+            # Round COM и Oval MOD: профиль строится по s_min с парой (R_maj_maj, R_maj_min).
+            r_mm_f, r_mn_f, lo, hi = _clamp_compound_pair(
+                s_min, r_mm_f, r_mn_f, dc_f, dc_hard_max,
+                trig == "input-r-maj-maj", trig == "input-r-maj-min",
+            )
+            if dc_f < lo:
+                dc_f = round(lo, 4)
+            if dc_f > hi:
+                dc_f = round(hi, 4)
+
+    elif profile == "ffre":
         r_edge_val = r_edge if r_edge is not None else PROFILE_DEFAULTS["ffre"]["r_edge"]
         dc_max_ffre = _ffre_dc_max_from_r_edge(concave_span, r_edge_val)
-        if dc_max_ffre is not None and dc_f > dc_max_ffre:
-            dc_f = _clamp_to_step_range(dc_max_ffre, 0.01, dc_max_ffre, step=0.01)
+        # Для Oval FFRE дополнительно требуем inset < W/2 - 0.02 - Land = concave_span - 0.02.
+        if shape == "oval":
+            oval_ffre_max = _ffre_dc_max_from_r_edge(max(0.01, concave_span - 0.02), r_edge_val)
+            if oval_ffre_max is not None:
+                dc_max_ffre = min(dc_max_ffre, oval_ffre_max) if dc_max_ffre is not None else oval_ffre_max
+        dc_hi = min(dc_hard_max, dc_max_ffre) if dc_max_ffre is not None else dc_hard_max
+        if dc_f > dc_hi:
+            dc_f = _clamp_to_step_range(dc_hi, 0.01, dc_hi, step=0.01)
 
-    if profile == "ffbe":
-        blend_r_val = blend_r if blend_r is not None else PROFILE_DEFAULTS["ffbe"]["blend_r"]
-        dc_max_ffbe = _ffbe_dc_max_from_ref_flat(concave_span, blend_r_val, bev_a_f)
-        if dc_max_ffbe is not None and dc_f > dc_max_ffbe:
-            dc_f = _clamp_to_step_range(dc_max_ffbe, 0.01, dc_max_ffbe, step=0.01)
+    elif profile == "ffbe":
+        # Сначала зажимаем Blend_R так, чтобы при любом Land/W оставалась ненулевая площадка и Dc_max >= 0.01.
+        span_ffbe = max(0.01, concave_span - 0.02) if shape == "oval" else concave_span
+        blend_r_max = _ffbe_max_blend_r(span_ffbe, bev_a_f)
+        if blend_r_f > blend_r_max or blend_r_f < 0.01:
+            blend_r_f = _clamp_to_step_range(blend_r_f, 0.01, blend_r_max, step=0.01)
+        dc_max_ffbe = _ffbe_dc_max_from_ref_flat(span_ffbe, blend_r_f, bev_a_f)
+        dc_hi = min(dc_hard_max, dc_max_ffbe) if dc_max_ffbe is not None else dc_hard_max
+        if dc_f > dc_hi:
+            dc_f = _clamp_to_step_range(dc_hi, 0.01, dc_hi, step=0.01)
+        if blend_r_f > dc_f:
+            blend_r_f = round(max(0.01, dc_f), 4)
+
+    dc_f = max(0.01, float(dc_f))
 
     # Final calculations for Rc values
     def rc_min_from_dc(v):
-        if profile == "cbe": return _calc_cbe_rc_from_dc(s_min, v, bev_d or 0.51, bev_a_f)
+        if profile == "cbe":
+            return _calc_cbe_rc_from_dc(s_min, v, bev_d_f, bev_a_f)
         return _calc_rc_from_dc(s_min, v)
 
     def rc_maj_from_dc(v):
         if shape == "oval":
-            if profile == "cbe": return _calc_cbe_rc_from_dc(s_maj, v, bev_d or 0.51, bev_a_f)
-            if profile == "concave": return _calc_rc_from_dc(s_maj, v)
+            if profile == "cbe":
+                return _calc_cbe_rc_from_dc(s_maj, v, bev_d_f, bev_a_f)
+            if profile == "concave":
+                return _calc_rc_from_dc(s_maj, v)
         return None
 
     new_rc_min = rc_min_from_dc(dc_f)
     new_rc_maj = rc_maj_from_dc(dc_f)
 
-    out_rc_min = round(new_rc_min, 4) if new_rc_min is not None else dash.no_update
-    out_rc_maj = round(new_rc_maj, 4) if new_rc_maj is not None else dash.no_update
-    out_dc = round(dc_f, 4) if round(dc_f, 4) != dc else dash.no_update
-    out_w = round(w_f, 4) if round(w_f, 4) != w else dash.no_update
-    out_rmm = round(r_mm_f, 4) if round(r_mm_f, 4) != r_maj_maj else dash.no_update
-    out_rmn = round(r_mn_f, 4) if round(r_mn_f, 4) != r_maj_min else dash.no_update
-    out_beva = round(bev_a_f, 4) if round(bev_a_f, 4) != bev_a else dash.no_update
+    out_rc_min = _out_if_changed(new_rc_min, rc_min) if new_rc_min is not None else dash.no_update
+    out_rc_maj = _out_if_changed(new_rc_maj, rc_maj) if new_rc_maj is not None else dash.no_update
+    out_dc = _out_if_changed(dc_f, dc)
+    out_w = _out_if_changed(w_f, w)
+    out_rmm = _out_if_changed(r_mm_f, r_maj_maj)
+    out_rmn = _out_if_changed(r_mn_f, r_maj_min)
+    out_beva = _out_if_changed(bev_a_f, bev_a)
+    out_land = _out_if_changed(land_val, land)
+    out_bevd = _out_if_changed(bev_d_f, bev_d)
+    out_blendr = _out_if_changed(blend_r_f, blend_r)
+    out_r_min_maj = _out_if_changed(r_min_maj_f, r_min_maj)
+    out_r_min_min = _out_if_changed(r_min_min_f, r_min_min)
 
     if trig == "input-rc-min" and editable_min:
         curr_rc = rc_min if rc_min is not None else rc_min_s
-        if curr_rc: out_rc_min = curr_rc
+        if curr_rc is not None:
+            out_rc_min = _out_if_changed(curr_rc, rc_min)
     if trig == "input-rc-maj" and editable_maj:
         curr_rc = rc_maj if rc_maj is not None else rc_maj_s
-        if curr_rc: out_rc_maj = curr_rc
+        if curr_rc is not None:
+            out_rc_maj = _out_if_changed(curr_rc, rc_maj)
 
     return (
         out_rc_min,
@@ -1535,7 +1729,12 @@ def sync_cup_radii_depth(shape, profile, is_modified, w, l, land, blend_r, r_edg
         out_w,
         out_rmm,
         out_rmn,
-        out_beva
+        out_beva,
+        out_land,
+        out_bevd,
+        out_blendr,
+        out_r_min_maj,
+        out_r_min_min,
     )
 
 @callback(
