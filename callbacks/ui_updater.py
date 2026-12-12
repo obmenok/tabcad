@@ -2,6 +2,101 @@ import dash
 import numpy as np
 from dash import Input, Output, State, callback, ctx, html
 from core.defaults import BASE_DEFAULTS, PROFILE_DEFAULTS, BISECT_DEFAULTS, SHAPE_SPECIFIC
+from core.engine import compute_bisect_width, compute_bisect_depth, generate_mesh
+
+
+_BISECT_GEOM_TRIGGER_IDS = frozenset({
+    "shape-dropdown",
+    "profile-dropdown",
+    "modified-switch",
+    "input-w",
+    "input-l",
+    "input-re",
+    "input-rs",
+    "input-land",
+    "input-dc",
+    "input-r-maj-maj",
+    "input-r-maj-min",
+    "input-bev-d",
+    "input-bev-a",
+    "input-r-edge",
+    "input-blend-r",
+})
+
+
+def _auto_bisect_depth(dc, b_type):
+    # Автоматическая глубина риски по глубине чаши Dc:
+    # для cut_through — 95% от Dc, для standard/decreasing — 34% от Dc - 0.005 мм.
+    dc_safe = max(0.01, float(dc))
+    max_d = round(dc_safe * 0.95, 4)
+    min_d = min(0.01, max_d)
+    if b_type == "cut_through":
+        return max_d
+    return round(max(min_d, min(max_d, dc_safe * 0.34 - 0.005)), 4)
+
+
+def _out_if_changed(new_val, current_val, tol=1.5e-4):
+    if new_val is None:
+        return dash.no_update
+    if current_val is not None and abs(float(new_val) - float(current_val)) < tol:
+        return dash.no_update
+    return round(float(new_val), 4)
+
+
+def _build_bisect_params(
+    shape,
+    profile,
+    is_modified,
+    w,
+    l,
+    re,
+    rs,
+    land,
+    dc,
+    rc_min,
+    r_maj_maj,
+    r_maj_min,
+    bev_d,
+    bev_a,
+    r_edge,
+    blend_r,
+):
+    w_safe = max(0.1, float(w))
+    land_safe = BASE_DEFAULTS["land"] if land is None else max(0.0, float(land))
+    dc_safe = max(0.01, float(dc))
+    span = max(0.001, w_safe / 2.0 - land_safe)
+
+    # Для сферической чаши (CON) вычисляем согласованный Rc_min прямо из (span, Dc),
+    # чтобы исключить рассинхрон с sync_cup_radii_depth в одном такте Dash.
+    if profile == "concave":
+        rc_min_val = (span**2 + dc_safe**2) / (2.0 * dc_safe)
+    else:
+        rc_min_val = rc_min if rc_min is not None else PROFILE_DEFAULTS["concave"]["rc_min"]
+
+    shape_defaults = SHAPE_SPECIFIC.get(shape, SHAPE_SPECIFIC["oval"])
+    default_bev_a = (
+        PROFILE_DEFAULTS["ffbe"]["bev_a"]
+        if profile == "ffbe"
+        else PROFILE_DEFAULTS["cbe"]["bev_a"]
+    )
+    return {
+        "shape": shape,
+        "profile": profile,
+        "is_modified": bool(is_modified),
+        "W": w_safe,
+        "L": l if l is not None else BASE_DEFAULTS["L"],
+        "Re": re if re is not None else shape_defaults["re"],
+        "Rs": rs if rs is not None else shape_defaults["rs"],
+        "Land": land_safe,
+        "Dc": dc_safe,
+        "Rc_min": rc_min_val,
+        "R_maj_maj": r_maj_maj if r_maj_maj is not None else PROFILE_DEFAULTS["compound"]["r_maj_maj"],
+        "R_maj_min": r_maj_min if r_maj_min is not None else PROFILE_DEFAULTS["compound"]["r_maj_min"],
+        "Bev_D": bev_d if bev_d is not None else PROFILE_DEFAULTS["cbe"]["bev_d"],
+        "Bev_A": default_bev_a if bev_a is None else min(60.0, float(bev_a)),
+        "R_edge": r_edge if r_edge is not None else PROFILE_DEFAULTS["ffre"]["r_edge"],
+        "Blend_R": blend_r if blend_r is not None else PROFILE_DEFAULTS["ffbe"]["blend_r"],
+    }
 
 
 @callback(
@@ -23,6 +118,8 @@ from core.defaults import BASE_DEFAULTS, PROFILE_DEFAULTS, BISECT_DEFAULTS, SHAP
         Output("input-tt", "value", allow_duplicate=True),
         Output("input-density", "value", allow_duplicate=True),
         Output("input-weight", "value", allow_duplicate=True),
+        Output("input-b-width", "value", allow_duplicate=True),
+        Output("input-b-depth", "value", allow_duplicate=True),
         Output("is-loading-preset", "data", allow_duplicate=True),
     ],
     [
@@ -30,9 +127,14 @@ from core.defaults import BASE_DEFAULTS, PROFILE_DEFAULTS, BISECT_DEFAULTS, SHAP
         Input("shape-capsule-btn", "n_clicks"),
         Input("shape-oval-btn", "n_clicks"),
     ],
+    [
+        State("bisect-type", "value"),
+        State("input-b-angle", "value"),
+        State("input-b-ri", "value"),
+    ],
     prevent_initial_call=True
 )
-def update_shape_selection(round_clicks, capsule_clicks, oval_clicks):
+def update_shape_selection(round_clicks, capsule_clicks, oval_clicks, b_type=None, b_angle=None, b_ri=None):
     trig = ctx.triggered_id
     new_shape = "round" # Default
 
@@ -43,7 +145,7 @@ def update_shape_selection(round_clicks, capsule_clicks, oval_clicks):
     elif trig == "shape-oval-btn":
         new_shape = "oval"
     else:
-        return [dash.no_update] * 18
+        return [dash.no_update] * 20
 
     def get_class(shape):
         base = "plotly-toolbar-btn"
@@ -65,6 +167,27 @@ def update_shape_selection(round_clicks, capsule_clicks, oval_clicks):
     density = BASE_DEFAULTS["density"]
     weight = None # Пересчитается автоматически
 
+    # Пересчитываем риску под сброшенную форму, чтобы при is_loading=True не залипали старые значения.
+    out_b_width = dash.no_update
+    out_b_depth = dash.no_update
+    if b_type and b_type != "none":
+        safe_angle = (
+            BISECT_DEFAULTS["standard"]["angle"]
+            if b_angle is None
+            else max(1.0, min(179.0, float(b_angle)))
+        )
+        safe_ri = (
+            BISECT_DEFAULTS["standard"]["ri"]
+            if b_ri is None
+            else max(0.01, float(b_ri))
+        )
+        bisect_params = _build_bisect_params(
+            new_shape, "concave", False, w, l, re, rs, land, dc, rc_min,
+            None, None, None, None, None, None,
+        )
+        out_b_depth = _auto_bisect_depth(dc, b_type)
+        out_b_width = round(compute_bisect_width(bisect_params, out_b_depth, safe_angle, safe_ri), 4)
+
     # Мы ставим is_loading=True, чтобы не сработали другие колбэки во время сброса,
     # а потом система сама его скинет.
     return (
@@ -74,10 +197,9 @@ def update_shape_selection(round_clicks, capsule_clicks, oval_clicks):
         get_class("capsule"),
         get_class("oval"),
         w, l, re, rs, dc, rc_min, rc_maj, land, hb, tt, density, weight,
+        out_b_width, out_b_depth,
         True
     )
-from core.engine import compute_bisect_width, compute_bisect_depth
-from core.engine import generate_mesh
 
 
 _PROFILE_LABEL_KEYS = {
@@ -710,26 +832,26 @@ def sync_end_side_radii(shape, is_modified, profile, w, l, land, dc, r_edge, ble
         Input("bisect-type", "value"),
         Input("input-b-width", "value"),
         Input("input-b-depth", "value"),
-        Input("input-dc", "value"),
         Input("input-b-angle", "value"),
         Input("input-b-ri", "value"),
+        Input("shape-dropdown", "value"),
+        Input("profile-dropdown", "value"),
+        Input("modified-switch", "value"),
+        Input("input-w", "value"),
+        Input("input-l", "value"),
+        Input("input-re", "value"),
+        Input("input-rs", "value"),
+        Input("input-land", "value"),
+        Input("input-dc", "value"),
+        Input("input-r-maj-maj", "value"),
+        Input("input-r-maj-min", "value"),
+        Input("input-bev-d", "value"),
+        Input("input-bev-a", "value"),
+        Input("input-r-edge", "value"),
+        Input("input-blend-r", "value"),
     ],
     [
-        State("shape-dropdown", "value"),
-        State("profile-dropdown", "value"),
-        State("modified-switch", "value"),
-        State("input-w", "value"),
-        State("input-l", "value"),
-        State("input-re", "value"),
-        State("input-rs", "value"),
-        State("input-land", "value"),
         State("input-rc-min", "value"),
-        State("input-r-maj-maj", "value"),
-        State("input-r-maj-min", "value"),
-        State("input-bev-d", "value"),
-        State("input-bev-a", "value"),
-        State("input-r-edge", "value"),
-        State("input-blend-r", "value"),
         State("is-loading-preset", "data"),
     ],
 )
@@ -737,7 +859,6 @@ def sync_bisect_logic(
     b_type,
     b_width,
     b_depth,
-    dc,
     b_angle,
     b_ri,
     shape,
@@ -748,74 +869,124 @@ def sync_bisect_logic(
     re,
     rs,
     land,
-    rc_min,
+    dc,
     r_maj_maj,
     r_maj_min,
     bev_d,
     bev_a,
     r_edge,
     blend_r,
+    rc_min,
     is_loading,
 ):
+    no_upd = (dash.no_update, dash.no_update, dash.no_update, dash.no_update)
     if is_loading:
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update
+        return no_upd
+
+    if dc is None or w is None or profile is None:
+        return no_upd
+
+    if not b_type or b_type == "none":
+        return no_upd
 
     trigger = ctx.triggered_id
-    if dc is None or w is None or profile is None:
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    triggered_ids = set(ctx.triggered_prop_ids.values()) if ctx.triggered_prop_ids else set()
 
-    params = {
-        "shape": shape,
-        "profile": profile,
-        "is_modified": bool(is_modified),
-        "W": w,
-        "L": l if l is not None else BASE_DEFAULTS["L"],
-        "Re": re if re is not None else SHAPE_SPECIFIC["oval"]["re"],
-        "Rs": rs if rs is not None else SHAPE_SPECIFIC["oval"]["rs"],
-        "Land": land or 0.0,
-        "Dc": dc,
-        "Rc_min": rc_min or 8.8,
-        "R_maj_maj": r_maj_maj or 88.9,
-        "R_maj_min": r_maj_min or 6.35,
-        "Bev_D": bev_d if bev_d is not None else 0.51,
-        "Bev_A": 40.0 if bev_a is None else min(60.0, bev_a),
-        "R_edge": r_edge if r_edge is not None else 6.35,
-        "Blend_R": blend_r if blend_r is not None else 0.38,
-    }
+    params = _build_bisect_params(
+        shape,
+        profile,
+        is_modified,
+        w,
+        l,
+        re,
+        rs,
+        land,
+        dc,
+        rc_min,
+        r_maj_maj,
+        r_maj_min,
+        bev_d,
+        bev_a,
+        r_edge,
+        blend_r,
+    )
 
-    max_d = round(dc * 0.95, 4)
-    safe_angle = b_angle if b_angle is not None else 90.0
-    safe_ri = b_ri if b_ri is not None else 0.06
+    dc_safe = params["Dc"]
+    max_d = round(dc_safe * 0.95, 4)
+    min_d = min(0.01, max_d)
+    default_angle = BISECT_DEFAULTS["standard"]["angle"]
+    default_ri = BISECT_DEFAULTS["standard"]["ri"]
+    safe_angle = default_angle if b_angle is None else max(1.0, min(179.0, float(b_angle)))
+    safe_ri = default_ri if b_ri is None else max(0.01, float(b_ri))
 
-    if trigger is None or trigger == "bisect-type":
-        if b_type == "none":
-            return dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    try:
+        # 1. Инициализация или переключение типа риски: сбрасываем угол/радиус в стандарт и пересчитываем глубину и ширину.
+        if trigger is None or trigger == "bisect-type" or "bisect-type" in triggered_ids:
+            depth = _auto_bisect_depth(dc_safe, b_type)
+            width = round(compute_bisect_width(params, depth, default_angle, default_ri), 4)
+            return (
+                _out_if_changed(width, b_width),
+                _out_if_changed(depth, b_depth),
+                _out_if_changed(default_angle, b_angle),
+                _out_if_changed(default_ri, b_ri),
+            )
 
-        angle, ri = 90.0, 0.06
-        depth = round(dc * 0.95, 4) if b_type == "cut_through" else round(dc * 0.34 - 0.005, 4)
-        width = compute_bisect_width(params, depth, angle, ri)
-        return round(width, 4), depth, angle, ri
+        # 2. Изменение любого параметра формы или профиля: автоматически перестраиваем глубину и ширину риски.
+        if trigger in _BISECT_GEOM_TRIGGER_IDS or bool(triggered_ids & _BISECT_GEOM_TRIGGER_IDS):
+            depth = _auto_bisect_depth(dc_safe, b_type)
+            width = round(compute_bisect_width(params, depth, safe_angle, safe_ri), 4)
+            return (
+                _out_if_changed(width, b_width),
+                _out_if_changed(depth, b_depth),
+                dash.no_update,
+                dash.no_update,
+            )
 
-    if trigger == "input-b-width":
-        if b_width is None:
-            return dash.no_update, dash.no_update, dash.no_update, dash.no_update
-        depth = compute_bisect_depth(params, b_width, safe_angle, safe_ri)
+        # 3. Защита от эха, когда сам колбэк одновременно обновил и ширину, и глубину.
+        if {"input-b-width", "input-b-depth"}.issubset(triggered_ids):
+            if b_width is not None and b_depth is not None and min_d <= float(b_depth) <= max_d:
+                expected_w = compute_bisect_width(params, float(b_depth), safe_angle, safe_ri)
+                if abs(expected_w - float(b_width)) <= 5e-4:
+                    return no_upd
 
-        if depth > max_d:
-            depth = max_d
-            width = compute_bisect_width(params, depth, safe_angle, safe_ri)
-            return round(width, 4), depth, dash.no_update, dash.no_update
+        # 4. Ручное редактирование ширины риски -> пересчёт глубины (с клампингом по [min_d, max_d]).
+        if trigger == "input-b-width":
+            if b_width is None:
+                return no_upd
+            target_w = max(0.01, float(b_width))
+            depth = compute_bisect_depth(params, target_w, safe_angle, safe_ri)
+            clamped_depth = round(min(max(min_d, depth), max_d), 4)
+            if abs(clamped_depth - depth) > 1e-9 or abs(target_w - float(b_width)) > 1e-9:
+                clamped_w = round(compute_bisect_width(params, clamped_depth, safe_angle, safe_ri), 4)
+                return (
+                    _out_if_changed(clamped_w, b_width),
+                    _out_if_changed(clamped_depth, b_depth),
+                    dash.no_update,
+                    dash.no_update,
+                )
+            return (
+                dash.no_update,
+                _out_if_changed(clamped_depth, b_depth),
+                dash.no_update,
+                dash.no_update,
+            )
 
-        return dash.no_update, depth, dash.no_update, dash.no_update
-
-    if b_depth is None:
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update
-    safe_depth = min(b_depth, max_d)
-    width = compute_bisect_width(params, safe_depth, safe_angle, safe_ri)
-
-    if b_depth > max_d:
-        return round(width, 4), safe_depth, dash.no_update, dash.no_update
-    return round(width, 4), dash.no_update, dash.no_update, dash.no_update
+        # 5. Ручное редактирование глубины, угла или внутреннего радиуса риски -> пересчёт ширины.
+        if b_depth is None:
+            return no_upd
+        safe_depth = round(min(max(min_d, float(b_depth)), max_d), 4)
+        width = round(compute_bisect_width(params, safe_depth, safe_angle, safe_ri), 4)
+        out_angle = _out_if_changed(safe_angle, b_angle) if trigger == "input-b-angle" else dash.no_update
+        out_ri = _out_if_changed(safe_ri, b_ri) if trigger == "input-b-ri" else dash.no_update
+        return (
+            _out_if_changed(width, b_width),
+            _out_if_changed(safe_depth, b_depth),
+            out_angle,
+            out_ri,
+        )
+    except (ValueError, ZeroDivisionError, OverflowError) as e:
+        print(f"Geometry error in sync_bisect_logic: {e}")
+        return no_upd
 
 
 @callback(
