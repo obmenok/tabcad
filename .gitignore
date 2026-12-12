@@ -1,4 +1,8 @@
 __pycache__/
 *.py[cod]
+.venv/
+.pytest_cache/
 .vscode/settings.json
+.env
 presets.db
+*.bak
