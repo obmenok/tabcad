@@ -100,9 +100,13 @@ def test_catalog_completeness_and_svg_assets():
 
 @pytest.mark.parametrize("lang", ["en", "ru", "cn"])
 def test_help_and_catalog_i18n_keys(lang):
+    from components.catalog import tip_force_reference_view
+
     required = [
         "help.button",
         "help.title",
+        "help.tab_catalog",
+        "help.tab_tip_force",
         "help.shape_label",
         "help.profile_label",
         "help.compare",
@@ -118,10 +122,20 @@ def test_help_and_catalog_i18n_keys(lang):
         "catalog.badge_auto",
         "catalog.no_diff",
         "catalog.metrics_note",
+        "tip_force_ref.intro",
+        "tip_force_ref.natoli_title",
+        "tip_force_ref.tsm_title",
+        "tip_force_ref.table_title",
+        "tip_force_ref.factors_title",
+        "tip_force_ref.formulas_toggle",
+        "tip_force_ref.disclaimer",
     ]
     for key in required:
         val = t(key, lang)
         assert val and val != key, f"Missing translation {key} for lang={lang}"
+
+    view = tip_force_reference_view(lang)
+    assert view is not None
 
 
 def test_dash_app_setup_and_callbacks():

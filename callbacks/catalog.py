@@ -1,6 +1,6 @@
-"""Колбэки модалки «Помощь» (каталог форм)."""
+"""Колбэки модалки «Справка» (каталог форм + справочник Max Tip Force)."""
 
-from dash import Input, Output, State, callback, html
+from dash import Input, Output, State, callback, ctx, html
 
 from core.catalog import (
     SHAPES,
@@ -9,7 +9,7 @@ from core.catalog import (
     shape_label,
 )
 from core.i18n import t
-from components.catalog import catalog_card
+from components.catalog import catalog_card, tip_force_reference_view
 
 
 @callback(
@@ -21,6 +21,49 @@ def toggle_help_modal(open_clicks, close_clicks, is_open):
     if open_clicks or close_clicks:
         return not is_open
     return is_open
+
+
+@callback(
+    [
+        Output("help-active-tab", "data"),
+        Output("help-tab-catalog-btn", "className"),
+        Output("help-tab-tip-force-btn", "className"),
+        Output("help-panel-catalog", "style"),
+        Output("help-panel-tip-force", "style"),
+        Output("catalog-legend-bar", "style"),
+    ],
+    [
+        Input("help-tab-catalog-btn", "n_clicks"),
+        Input("help-tab-tip-force-btn", "n_clicks"),
+    ],
+    [State("help-active-tab", "data")],
+)
+def switch_help_tab(cat_clicks, tf_clicks, current_tab):
+    trig = ctx.triggered_id
+    if trig == "help-tab-tip-force-btn":
+        active = "tip_force"
+    elif trig == "help-tab-catalog-btn":
+        active = "catalog"
+    else:
+        active = current_tab or "catalog"
+
+    is_cat = active == "catalog"
+    return (
+        active,
+        "help-tab-btn is-active" if is_cat else "help-tab-btn",
+        "help-tab-btn is-active" if not is_cat else "help-tab-btn",
+        {"display": "block"} if is_cat else {"display": "none"},
+        {"display": "block"} if not is_cat else {"display": "none"},
+        {"display": "inline-flex"} if is_cat else {"display": "none"},
+    )
+
+
+@callback(
+    Output("help-panel-tip-force", "children"),
+    Input("lang-store", "data"),
+)
+def render_tip_force_tab(lang):
+    return tip_force_reference_view(lang or "en")
 
 
 @callback(
@@ -103,6 +146,8 @@ def render_catalog_cards(shape, profile_a, profile_b, compare, only_diff, lang):
         Output("help-open-btn", "children"),
         Output("help-close-btn", "children"),
         Output("help-title", "children"),
+        Output("help-tab-catalog-btn", "children"),
+        Output("help-tab-tip-force-btn", "children"),
         Output("help-shape-label", "children"),
         Output("help-profile-label", "children"),
         Output("help-profile-label-b", "children"),
@@ -119,6 +164,8 @@ def update_help_labels(lang):
         t("help.button", lang),
         t("modal.close", lang),
         t("help.title", lang),
+        t("help.tab_catalog", lang),
+        t("help.tab_tip_force", lang),
         t("help.shape_label", lang),
         t("help.profile_label", lang),
         t("help.profile_label", lang),

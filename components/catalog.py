@@ -1,4 +1,4 @@
-"""Модалка «Справка» с каталогом форм таблеток и сворачиваемой матмоделью."""
+"""Модалка «Справка»: вкладки «Каталог профилей» и «Макс. усилие (Tip Force)»."""
 
 from dash import dcc, html
 import dash_bootstrap_components as dbc
@@ -156,18 +156,197 @@ def catalog_card(entry, lang, other=None, only_diff=False, compare_mode=False):
     )
 
 
+def tip_force_reference_view(lang: str = "en"):
+    """Вкладка «Макс. усилие (Max Tip Force)»: сравнение Natoli и TSM Manual."""
+    lang = lang or "en"
+
+    rows = [
+        (
+            t("tip_force_ref.row_con", lang),
+            t("tip_force_ref.row_con_src", lang),
+            "A · P(Dc/W) · 1.35",
+            "A · P(Dc/W)",
+        ),
+        (
+            t("tip_force_ref.row_com", lang),
+            t("tip_force_ref.row_com_src", lang),
+            "A · P(Dc/d_cap(R2)) · 1.35",
+            "A · P(De/We)",
+        ),
+        (
+            t("tip_force_ref.row_ffre", lang),
+            t("tip_force_ref.row_ffre_src", lang),
+            "A · P(Dc/d_cap(R_edge)) · 1.35",
+            "A · P(Dc/d_cap(R_edge))",
+        ),
+        (
+            t("tip_force_ref.row_ffbe", lang),
+            t("tip_force_ref.row_ffbe_src", lang),
+            "A · P_19(Dc) · 1.35",
+            "A · P_19(Dc)",
+        ),
+        (
+            t("tip_force_ref.row_cbe", lang),
+            t("tip_force_ref.row_cbe_src", lang),
+            "f_CBE(D_eq, α, Db, Land)",
+            "f_CBE / 1.35",
+        ),
+    ]
+
+    tsm_formulas = [
+        "Table 18 (p. 87):  P = 10^(0.3775 − K(Land) · SF)  [kN/mm²],  SF ≤ 0.35",
+        "K(Land):  0.002\"→4.6665,  0.003\"→4.5184,  0.004\"→4.3861,  0.005\"→4.2665,  0.006\"→4.1575,  0.007\"→4.0573",
+        "Compound (Ill. 3 & 5, pp. 86–88):  De = R2 + zc,  We = 2·(W/2 − xc),  SF = De / We",
+        "Edge radius (Natoli COM & FFRE):  d_cap = 2·√(2·R·Dc − Dc²),  SF = Dc / d_cap",
+        "Table 19 (p. 89, 30° FFBE, 0.003\" land):  Dc = 0.007\"–0.025\"  ⇒  P_19 = 0.463–0.235 kN/mm²",
+        "CBE (empirical):  f_CBE = 10^(0.2987 + 2.0446·log10(D_eq) − 0.02133·α − 0.2132·Db + 1.4361·Land)",
+        "F_S7 = A · P (TSM)  |  A · P · 1.35 (Natoli);   F_D2 = 0.80 · F_S7;   Bisect = ×0.80",
+    ]
+
+    return html.Div(
+        [
+            html.P(t("tip_force_ref.intro", lang), className="tf-ref-intro"),
+            html.Div(
+                [
+                    html.Div(
+                        [
+                            html.Div(
+                                [
+                                    html.Span(t("tip_force_ref.natoli_title", lang), className="tf-ref-card-title"),
+                                    html.Span(
+                                        t("tip_force_ref.natoli_badge", lang),
+                                        className="catalog-model-badge is-analytic",
+                                    ),
+                                ],
+                                className="tf-ref-card-header",
+                            ),
+                            html.P(t("tip_force_ref.natoli_desc", lang), className="tf-ref-card-desc"),
+                        ],
+                        className="tf-ref-card is-natoli",
+                    ),
+                    html.Div(
+                        [
+                            html.Div(
+                                [
+                                    html.Span(t("tip_force_ref.tsm_title", lang), className="tf-ref-card-title"),
+                                    html.Span(
+                                        t("tip_force_ref.tsm_badge", lang),
+                                        className="catalog-model-badge is-cad",
+                                    ),
+                                ],
+                                className="tf-ref-card-header",
+                            ),
+                            html.P(t("tip_force_ref.tsm_desc", lang), className="tf-ref-card-desc"),
+                        ],
+                        className="tf-ref-card is-tsm",
+                    ),
+                ],
+                className="tf-ref-grid",
+            ),
+            html.Div(
+                [
+                    html.Div(t("tip_force_ref.table_title", lang), className="catalog-param-section-label"),
+                    html.Table(
+                        [
+                            html.Thead(
+                                html.Tr(
+                                    [
+                                        html.Th(t("tip_force_ref.col_profile", lang)),
+                                        html.Th(t("tip_force_ref.col_source", lang)),
+                                        html.Th(t("tip_force_ref.col_natoli", lang)),
+                                        html.Th(t("tip_force_ref.col_tsm", lang)),
+                                    ]
+                                )
+                            ),
+                            html.Tbody(
+                                [
+                                    html.Tr(
+                                        [
+                                            html.Td(prof),
+                                            html.Td(src, className="tf-ref-td-muted"),
+                                            html.Td(nat, className="tf-ref-td-code is-natoli"),
+                                            html.Td(tsm, className="tf-ref-td-code is-tsm"),
+                                        ]
+                                    )
+                                    for prof, src, nat, tsm in rows
+                                ]
+                            ),
+                        ],
+                        className="tf-ref-table",
+                    ),
+                ],
+                className="tf-ref-section",
+            ),
+            html.Div(
+                [
+                    html.Div(t("tip_force_ref.factors_title", lang), className="catalog-param-section-label"),
+                    html.Ul(
+                        [
+                            html.Li(t("tip_force_ref.factor_steel", lang)),
+                            html.Li(t("tip_force_ref.factor_bisect", lang)),
+                            html.Li(t("tip_force_ref.factor_area", lang)),
+                        ],
+                        className="tf-ref-factors-list",
+                    ),
+                ],
+                className="tf-ref-section",
+            ),
+            html.Details(
+                [
+                    html.Summary(t("tip_force_ref.formulas_toggle", lang), className="catalog-math-summary"),
+                    html.Div(
+                        [
+                            html.Div(
+                                [html.Div(line, className="catalog-formula-line") for line in tsm_formulas],
+                                className="catalog-formula-box",
+                            ),
+                            html.Div(t("tip_force_ref.disclaimer", lang), className="catalog-metrics-inline"),
+                        ],
+                        className="catalog-math-content",
+                    ),
+                ],
+                className="catalog-math-details",
+            ),
+        ],
+        className="tf-ref-wrap",
+    )
+
+
 def help_modal():
     shape_options = [{"label": shape_label(s, "en"), "value": s} for s in SHAPES]
 
     return dbc.Modal(
         [
+            dcc.Store(id="help-active-tab", data="catalog"),
             dbc.ModalHeader(
                 html.Div(
                     [
-                        dbc.ModalTitle(
-                            t("help.title", "en"),
-                            id="help-title",
-                            style={"fontSize": "16px", "fontWeight": 600},
+                        html.Div(
+                            [
+                                dbc.ModalTitle(
+                                    t("help.title", "en"),
+                                    id="help-title",
+                                    style={"fontSize": "16px", "fontWeight": 600},
+                                ),
+                                html.Div(
+                                    [
+                                        html.Button(
+                                            t("help.tab_catalog", "en"),
+                                            id="help-tab-catalog-btn",
+                                            type="button",
+                                            className="help-tab-btn is-active",
+                                        ),
+                                        html.Button(
+                                            t("help.tab_tip_force", "en"),
+                                            id="help-tab-tip-force-btn",
+                                            type="button",
+                                            className="help-tab-btn",
+                                        ),
+                                    ],
+                                    className="help-tabs-bar",
+                                ),
+                            ],
+                            className="catalog-modal-header-left",
                         ),
                         html.Div(
                             [
@@ -186,6 +365,7 @@ def help_modal():
                                     className="catalog-legend-item",
                                 ),
                             ],
+                            id="catalog-legend-bar",
                             className="catalog-legend",
                         ),
                     ],
@@ -199,70 +379,36 @@ def help_modal():
                         [
                             html.Div(
                                 [
-                                    html.Label(
-                                        t("help.shape_label", "en"),
-                                        id="help-shape-label",
-                                        className="catalog-ctrl-label",
+                                    html.Div(
+                                        [
+                                            html.Label(
+                                                t("help.shape_label", "en"),
+                                                id="help-shape-label",
+                                                className="catalog-ctrl-label",
+                                            ),
+                                            dcc.Dropdown(
+                                                id="catalog-shape",
+                                                options=shape_options,
+                                                value="Round",
+                                                clearable=False,
+                                                searchable=False,
+                                                className="catalog-dropdown",
+                                            ),
+                                        ],
+                                        className="catalog-ctrl",
+                                        style={"width": "185px"},
                                     ),
-                                    dcc.Dropdown(
-                                        id="catalog-shape",
-                                        options=shape_options,
-                                        value="Round",
-                                        clearable=False,
-                                        searchable=False,
-                                        className="catalog-dropdown",
-                                    ),
-                                ],
-                                className="catalog-ctrl",
-                                style={"width": "185px"},
-                            ),
-                            html.Div(
-                                [
-                                    html.Label(
-                                        t("help.profile_label", "en"),
-                                        id="help-profile-label",
-                                        className="catalog-ctrl-label",
-                                    ),
-                                    dcc.Dropdown(
-                                        id="catalog-profile-a",
-                                        options=profile_options("Round"),
-                                        value="Concave",
-                                        clearable=False,
-                                        searchable=False,
-                                        className="catalog-dropdown",
-                                    ),
-                                ],
-                                className="catalog-ctrl",
-                                style={"width": "240px"},
-                            ),
-                            html.Div(
-                                dbc.Checklist(
-                                    options=[
-                                        {
-                                            "label": html.Span(t("help.compare", "en"), id="catalog-compare-label"),
-                                            "value": True,
-                                        }
-                                    ],
-                                    value=[],
-                                    id="catalog-compare",
-                                    switch=True,
-                                ),
-                                className="catalog-ctrl catalog-ctrl-toggle",
-                            ),
-                            html.Div(
-                                [
-                                    html.Span("vs", className="catalog-vs"),
                                     html.Div(
                                         [
                                             html.Label(
                                                 t("help.profile_label", "en"),
-                                                id="help-profile-label-b",
+                                                id="help-profile-label",
                                                 className="catalog-ctrl-label",
                                             ),
                                             dcc.Dropdown(
-                                                id="catalog-profile-b",
+                                                id="catalog-profile-a",
                                                 options=profile_options("Round"),
-                                                value="Compound",
+                                                value="Concave",
                                                 clearable=False,
                                                 searchable=False,
                                                 className="catalog-dropdown",
@@ -276,27 +422,73 @@ def help_modal():
                                             options=[
                                                 {
                                                     "label": html.Span(
-                                                        t("help.only_diff", "en"),
-                                                        id="catalog-only-diff-label",
+                                                        t("help.compare", "en"), id="catalog-compare-label"
                                                     ),
                                                     "value": True,
                                                 }
                                             ],
                                             value=[],
-                                            id="catalog-only-diff",
+                                            id="catalog-compare",
                                             switch=True,
                                         ),
                                         className="catalog-ctrl catalog-ctrl-toggle",
                                     ),
+                                    html.Div(
+                                        [
+                                            html.Span("vs", className="catalog-vs"),
+                                            html.Div(
+                                                [
+                                                    html.Label(
+                                                        t("help.profile_label", "en"),
+                                                        id="help-profile-label-b",
+                                                        className="catalog-ctrl-label",
+                                                    ),
+                                                    dcc.Dropdown(
+                                                        id="catalog-profile-b",
+                                                        options=profile_options("Round"),
+                                                        value="Compound",
+                                                        clearable=False,
+                                                        searchable=False,
+                                                        className="catalog-dropdown",
+                                                    ),
+                                                ],
+                                                className="catalog-ctrl",
+                                                style={"width": "240px"},
+                                            ),
+                                            html.Div(
+                                                dbc.Checklist(
+                                                    options=[
+                                                        {
+                                                            "label": html.Span(
+                                                                t("help.only_diff", "en"),
+                                                                id="catalog-only-diff-label",
+                                                            ),
+                                                            "value": True,
+                                                        }
+                                                    ],
+                                                    value=[],
+                                                    id="catalog-only-diff",
+                                                    switch=True,
+                                                ),
+                                                className="catalog-ctrl catalog-ctrl-toggle",
+                                            ),
+                                        ],
+                                        id="catalog-compare-inline",
+                                        className="catalog-compare-inline",
+                                        style={"display": "none"},
+                                    ),
                                 ],
-                                id="catalog-compare-inline",
-                                className="catalog-compare-inline",
-                                style={"display": "none"},
+                                className="catalog-controls",
                             ),
+                            html.Div(id="catalog-cards"),
                         ],
-                        className="catalog-controls",
+                        id="help-panel-catalog",
                     ),
-                    html.Div(id="catalog-cards"),
+                    html.Div(
+                        tip_force_reference_view("en"),
+                        id="help-panel-tip-force",
+                        style={"display": "none"},
+                    ),
                 ],
                 className="catalog-modal-body",
             ),
