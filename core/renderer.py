@@ -485,7 +485,7 @@ def _draw_dim_text(ax, x, y, text, render_style, cn_font=None, ha="center", va="
 
     code_color = _SYMBOLIC_CALC_COLOR if code in _symbolic_calc_codes else _SYMBOLIC_INPUT_COLOR
     base_fs = kwargs.get("fontsize", 9)
-    code_kwargs = {"fontsize": base_fs + 1.0, "fontweight": "bold"}
+    code_kwargs = {"fontsize": base_fs + 1.0}
     ax.text(x, y, code, color=code_color, ha=ha, va=va, rotation=rotation, transform=trans_code, **code_kwargs)
     ax.text(x, y, label, color=render_style.text_color, ha=ha, va=va, rotation=rotation, transform=trans_label, **kwargs)
 
@@ -879,7 +879,9 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
         params.get("render_2d_symbolic_calc_codes"),
     )
 
-    # Configure Chinese font if needed
+    # Configure Chinese font if needed (save/restore global rcParams so CN never leaks into EN/RU)
+    prev_font_sans = list(plt.rcParams["font.sans-serif"])
+    prev_unicode_minus = plt.rcParams["axes.unicode_minus"]
     cn_font = None
     if lang == "cn":
         # Try to load Chinese font from assets folder
@@ -1464,7 +1466,7 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
             angle_str = "α"
             angle_color = _SYMBOLIC_CALC_COLOR if angle_str in _symbolic_calc_codes else _SYMBOLIC_INPUT_COLOR
             base_fs = _dim_text_kwargs(render_style).get("fontsize", 9)
-            angle_kwargs = {"fontsize": base_fs + 1.0, "fontweight": "bold"}
+            angle_kwargs = {"fontsize": base_fs + 1.0}
         else:
             angle_str = f"{bev_a:g}\N{DEGREE SIGN}"
             angle_color = render_style.text_color
@@ -1732,6 +1734,8 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
         save_kwargs["dpi"] = dpi
     plt.savefig(buf, **save_kwargs)
     plt.close(fig)
+    plt.rcParams["font.sans-serif"] = prev_font_sans
+    plt.rcParams["axes.unicode_minus"] = prev_unicode_minus
     _set_symbolic_labels(prev_symbolic, prev_calc)
     mime = "image/svg+xml" if export_format == "svg" else "image/png"
     return f"data:{mime};base64,{base64.b64encode(buf.getbuffer()).decode('ascii')}"
