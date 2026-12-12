@@ -4,6 +4,7 @@
     "title": "Tablet Shape",
     "round": "Round",
     "capsule": "Capsule",
+    "capsule_mod": "Capsule Modified",
     "oval": "Oval",
     "label": "Shape"
   },
@@ -214,5 +215,36 @@
     "angle": "Bevel\nAngle",
     "edge_length": "Edge Length",
     "land": "Bld. Land"
+  },
+  "help": {
+    "button": "Help",
+    "title": "Profile Reference",
+    "description": "Catalog of all 17 tablet shapes and cup profiles in TabletCAD with unified engineering symbols, input/calculated parameter roles, and exact 2D/3D construction models.",
+    "shape_label": "Shape",
+    "profile_label": "Profile",
+    "compare": "Compare",
+    "only_diff": "Only differences",
+    "no_profile": "Select a profile"
+  },
+  "catalog": {
+    "section_shape": "Shape",
+    "section_cup": "Cup",
+    "section_edge": "Edge",
+    "section_common": "Common",
+    "section_math": "Geometry & Calculation Model",
+    "math_toggle": "For engineers: math & 3D model",
+    "shape_capsule_mod": "Capsule Modified",
+    "legend_input": "User input",
+    "legend_calc": "Auto-calculated",
+    "badge_auto": "auto",
+    "no_diff": "No differing parameters",
+    "model_analytic_rev": "Analytic · Revolution",
+    "model_analytic_spine": "Analytic · Spine Sweep",
+    "model_cad_trimmed": "3D · Trimmed Sweep",
+    "model_cad_radial": "3D · Radial Sweep",
+    "model_cad_loft": "3D · Spine Loft",
+    "model_cad_sdf": "3D · Distance Field",
+    "model_cad_hybrid": "3D · Hybrid (SDF + Sweep)",
+    "metrics_note": "Die Hole SA and Perimeter use exact analytical formulas. Cup Volume, Cup SA, Tablet Volume, and Tablet SA are integrated numerically on the 3D surface mesh (including any score line), with Tt = Hb + 2·Dc enforced everywhere."
   }
 }

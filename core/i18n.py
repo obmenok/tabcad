@@ -1,18 +1,29 @@
 import json
 import os
 
-# Загружаем переводы в память при старте
+# Загружаем переводы в память (с проверкой mtime, чтобы правки locales/*.json подхватывались без рестарта)
 locales_dir = os.path.join(os.path.dirname(__file__), "..", "locales")
 _translations = {}
+_mtimes = {}
+
+
+def _ensure_loaded(lang):
+    file_path = os.path.join(locales_dir, f"{lang}.json")
+    try:
+        mtime = os.path.getmtime(file_path)
+    except OSError:
+        _translations.setdefault(lang, {})
+        return
+    if _mtimes.get(lang) != mtime:
+        with open(file_path, "r", encoding="utf-8") as f:
+            _translations[lang] = json.load(f)
+        _mtimes[lang] = mtime
+
 
 def load_locales():
     for lang in ["en", "ru", "cn"]:
-        file_path = os.path.join(locales_dir, f"{lang}.json")
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                _translations[lang] = json.load(f)
-        except FileNotFoundError:
-            _translations[lang] = {}
+        _ensure_loaded(lang)
+
 
 load_locales()
 
@@ -31,8 +42,11 @@ def t(key, lang="en"):
     Возвращает перевод по ключу. Если не найден, возвращает английский вариант или сам ключ.
     Ключи могут быть вложенными, например: "sidebar.title"
     """
-    if lang not in _translations:
+    if lang not in ("en", "ru", "cn"):
         lang = "en"
+    _ensure_loaded(lang)
+    if lang != "en":
+        _ensure_loaded("en")
     
     keys = key.split('.')
     

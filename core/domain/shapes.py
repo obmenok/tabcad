@@ -27,6 +27,11 @@ def shape_params(params):
     re = min(max(0.01, re), w_val / 2 - 0.01)
     rs = params["Rs"]
     rs = max(l_val / 2 + 0.01, rs)
+    # Овал и модифицированная капсула: Re и Rs должны быть тангенциально связаны,
+    # иначе контур формы разрывается. Пересчитываем Rs из Re, чтобы гарантировать
+    # непрерывный контур независимо от порядка/запоздания UI-синхронизации.
+    if shape == "oval" or (shape == "capsule" and bool(params["is_modified"])):
+        rs = max(l_val / 2 + 0.01, calc_oval_rs(l_val, w_val, re))
     return shape, bool(params["is_modified"]), w_val, l_val, land, re, rs
 
 

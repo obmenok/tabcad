@@ -4,6 +4,7 @@
     "title": "药片形状",
     "round": "圆形",
     "capsule": "胶囊形",
+    "capsule_mod": "改良胶囊形",
     "oval": "椭圆形",
     "label": "形状"
   },
@@ -214,5 +215,36 @@
     "angle": "斜边角度",
     "edge_length": "棱长",
     "land": "平边"
+  },
+  "help": {
+    "button": "参考",
+    "title": "片形参考目录",
+    "description": "TabletCAD 全部 17 种药片形状与杯形轮廓目录：统一工程符号、输入与自动计算参数区分，以及精确的 2D/3D 几何构建说明。",
+    "shape_label": "形状",
+    "profile_label": "片形",
+    "compare": "对比",
+    "only_diff": "仅显示差异",
+    "no_profile": "请选择片形"
+  },
+  "catalog": {
+    "section_shape": "形状",
+    "section_cup": "杯形",
+    "section_edge": "边缘",
+    "section_common": "通用",
+    "section_math": "几何与计算模型",
+    "math_toggle": "工程师详情：数学公式与 3D 建模",
+    "shape_capsule_mod": "改良胶囊形",
+    "legend_input": "用户输入",
+    "legend_calc": "自动计算",
+    "badge_auto": "自动",
+    "no_diff": "无差异参数",
+    "model_analytic_rev": "解析 · 旋转曲面",
+    "model_analytic_spine": "解析 · 轴线扫掠",
+    "model_cad_trimmed": "3D · 轮廓裁剪",
+    "model_cad_radial": "3D · 径向扫掠",
+    "model_cad_loft": "3D · 脊线放样",
+    "model_cad_sdf": "3D · 距离场",
+    "model_cad_hybrid": "3D · 混合建模",
+    "metrics_note": "模孔面积与周长采用精确解析公式；杯体积、杯表面积、药片体积与表面积在 3D 曲面网格上数值积分（包含刻痕），且始终满足 Tt = Hb + 2·Dc。"
   }
 }

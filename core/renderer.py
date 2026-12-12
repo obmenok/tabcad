@@ -13,9 +13,11 @@ from matplotlib.path import Path
 from matplotlib.patches import PathPatch
 from matplotlib import font_manager
 from matplotlib.colors import to_rgb
+from matplotlib.transforms import ScaledTranslation
 from types import SimpleNamespace
 
 from core.engine import get_1d_z_engine, get_compound_profile
+from core.domain.shapes import calc_oval_rs
 
 # Web style - minimal config, most values are hardcoded in the drawing functions
 WEB_STYLE = {
@@ -137,7 +139,7 @@ class RenderStyle:
             self.dim_line_width = style["dim_line_width"]
             self.ext_line_width = ISO_PDF_STYLE["ext_line_width"]
             self.text_color = params.get("web_2d_dim_color", style["text_color"])
-            self.text_font_size = 9
+            self.text_font_size = float(params.get("render_2d_web_font_size", 9))
             self.text_gap_from_dim_line = ISO_PDF_STYLE["text_gap_from_dim_line"]
             self.text_bbox_pad = ISO_PDF_STYLE["text_bbox_pad"]
             self.ext_line_gap_from_feature = ISO_PDF_STYLE["ext_line_gap_from_feature"]
@@ -297,6 +299,46 @@ def _format_dim_text(text, render_style):
     return f"{prefix}{out}" if prefix else out
 
 
+# Mapping from 2D dimension key to the unified engineering symbol used in static
+# profile catalogs (symbolic labels instead of numeric values).
+_SYMBOLIC_DIM_CODES = {
+    "diameter": "D",
+    "minor_axis": "W",
+    "major_axis": "L",
+    "side_radius": "Rs",
+    "end_radius": "Re",
+    "cup_depth": "Dc",
+    "bevel_depth": "Db",
+    "belly_band": "Hb",
+    "tablet_thickness": "Tt",
+    "land": "Land",
+    "cup_radius": "Rc",
+    "oval_cup_radius_major": "Rc_maj",
+    "oval_cup_radius_minor": "Rc_min",
+    "oval_major_major_radius": "R_L1",
+    "oval_major_minor_radius": "R_L2",
+    "oval_minor_major_radius": "R_W1",
+    "oval_minor_minor_radius": "R_W2",
+    "major_major_radius": "R1",
+    "major_minor_radius": "R2",
+    "blend_radius": "Rb",
+    "radius": "R_edge",
+}
+
+_symbolic_labels = False
+_symbolic_calc_codes = frozenset()
+
+
+def _set_symbolic_labels(value, calc_codes=None):
+    """Включает/выключает символьные подписи размеров и набор расчётных кодов.
+    Возвращает кортеж прошлых значений для восстановления."""
+    global _symbolic_labels, _symbolic_calc_codes
+    prev = (_symbolic_labels, _symbolic_calc_codes)
+    _symbolic_labels = bool(value)
+    _symbolic_calc_codes = frozenset(calc_codes) if calc_codes else frozenset()
+    return prev
+
+
 def _get_dim_label(key, lang, value=None):
     """
     Get translated dimension label for 2D drawing.
@@ -311,6 +353,9 @@ def _get_dim_label(key, lang, value=None):
     """
     from core.i18n import t
     label = t(f"dim2d.{key}", lang)
+    if _symbolic_labels:
+        code = _SYMBOLIC_DIM_CODES.get(key)
+        return f"{code}\n{label}" if code else label
     if value is not None:
         # Format value: remove trailing zeros, use comma for decimals
         val_str = f"{value:g}".replace(".", ",")
@@ -345,6 +390,9 @@ def _get_ref_flat_label(shape, profile, is_modified, lang, value=None):
     else:
         label = t("dim2d.ref_flat", lang)
 
+    if _symbolic_labels:
+        return label
+
     if value is not None:
         # Format: 3 decimal places, remove trailing zeros, add asterisk superscript
         # Using Unicode superscript asterisk (U+02DA) or regular asterisk
@@ -369,9 +417,10 @@ def _dim_text_kwargs(render_style, lang=None, cn_font=None):
     lang = lang or getattr(render_style, "lang", "en")
     font_properties = cn_font or getattr(render_style, "font_properties", None)
     if not render_style.is_pdf:
+        fs = getattr(render_style, "text_font_size", 9)
         if lang == "cn" and font_properties is not None:
-            return {"fontsize": 9, "fontproperties": font_properties}
-        return {"fontsize": 9}
+            return {"fontsize": fs, "fontproperties": font_properties}
+        return {"fontsize": fs}
 
     kwargs = {"fontsize": render_style.text_font_size}
     if lang == "cn" and font_properties is not None:
@@ -379,6 +428,66 @@ def _dim_text_kwargs(render_style, lang=None, cn_font=None):
     elif PDF_FONT_PROPERTIES is not None:
         kwargs["fontproperties"] = PDF_FONT_PROPERTIES
     return kwargs
+
+
+# Цвета имён переменных в символьном режиме (в палитре TabCAD):
+# вводимые параметры — фирменный синий, расчётные — приглушённый фиолетово-серый.
+_SYMBOLIC_INPUT_COLOR = "#158cba"
+_SYMBOLIC_CALC_COLOR = "#6b4e96"
+
+
+def _draw_dim_text(ax, x, y, text, render_style, cn_font=None, ha="center", va="center", rotation=0, bbox=None):
+    """Рисует подпись размера. В символьном режиме имя переменной и название
+    параметра рисуются отдельными текстами разными цветами. Смещение между
+    строками задаётся в пунктах через ScaledTranslation, поэтому не зависит от
+    текущего масштаба осей."""
+    kwargs = _dim_text_kwargs(render_style, cn_font=cn_font)
+    if not _symbolic_labels or "\n" not in text or rotation != 0:
+        ax.text(
+            x, y, text,
+            color=render_style.text_color,
+            ha=ha, va=va, rotation=rotation, bbox=bbox,
+            **kwargs,
+        )
+        return
+
+    code, label = text.split("\n", 1)
+    # Справочные подписи без переменной (Ref. Flat / Edge Length) не разбиваем —
+    # иначе их первая строка ошибочно раскрасится как имя переменной.
+    if code not in _SYMBOLIC_DIM_CODES.values():
+        ax.text(
+            x, y, text,
+            color=render_style.text_color,
+            ha=ha, va=va, rotation=rotation, bbox=bbox,
+            **kwargs,
+        )
+        return
+
+    # Название параметра может занимать несколько строк (например, "Глубина\nпрофиля"),
+    # поэтому позицию переменной считаем от общего количества строк.
+    n_lines = 1 + (label.count("\n") + 1)
+    line_gap_pts = kwargs.get("fontsize", 9) * 1.2
+
+    if va == "bottom":
+        code_dy, label_dy = (n_lines - 1) * line_gap_pts, 0.0
+    elif va == "top":
+        code_dy, label_dy = 0.0, -line_gap_pts
+    else:  # va == "center"
+        code_dy, label_dy = (n_lines - 1) / 2.0 * line_gap_pts, -line_gap_pts / 2.0
+
+    # Единая белая подложка (как в обычном режиме), чтобы размерная линия
+    # прерывалась под подписью. Сам текст рисуем белым — видна только подложка.
+    ax.text(x, y, text, color="#ffffff", ha=ha, va=va, rotation=rotation, bbox=bbox, **kwargs)
+
+    dpi_scale = ax.figure.dpi_scale_trans
+    trans_code = ax.transData + ScaledTranslation(0.0, code_dy / 72.0, dpi_scale)
+    trans_label = ax.transData + ScaledTranslation(0.0, label_dy / 72.0, dpi_scale)
+
+    code_color = _SYMBOLIC_CALC_COLOR if code in _symbolic_calc_codes else _SYMBOLIC_INPUT_COLOR
+    base_fs = kwargs.get("fontsize", 9)
+    code_kwargs = {"fontsize": base_fs + 1.0, "fontweight": "bold"}
+    ax.text(x, y, code, color=code_color, ha=ha, va=va, rotation=rotation, transform=trans_code, **code_kwargs)
+    ax.text(x, y, label, color=render_style.text_color, ha=ha, va=va, rotation=rotation, transform=trans_label, **kwargs)
 
 
 def _draw_arrowhead(ax, tip_x, tip_y, out_x, out_y, render_style, length=None, width=None):
@@ -445,16 +554,16 @@ def draw_ext(ax, px1, py1, px2, py2, dx, dy, text, render_style, offset=(0, 0), 
             xytext=(ex2, ey2),
             arrowprops=dict(arrowstyle="<|-|>,head_length=1,head_width=0.175", color="black", lw=render_style.dim_line_width, mutation_scale=10.0),
         )
-        ax.text(
+        _draw_dim_text(
+            ax,
             (ex1 + ex2) / 2 + offset[0],
             (ey1 + ey2) / 2 + offset[1],
             text,
-            color=render_style.text_color,
+            render_style,
+            cn_font=cn_font,
             ha="center",
             va="center",
             bbox=dict(facecolor="#ffffff", edgecolor="none", pad=1),
-            fontsize=9,
-            fontproperties=cn_font or getattr(render_style, "font_properties", None)
         )
         return
 
@@ -529,16 +638,16 @@ def draw_ext_outside(ax, px1, py1, px2, py2, dx, dy, text, render_style, cn_font
             xytext=(ex2 + ux * 3, ey2 + uy * 3),
             arrowprops=dict(arrowstyle="-|>,head_length=1,head_width=0.175", color="black", lw=render_style.dim_line_width, mutation_scale=10.0),
         )
-        ax.text(
+        _draw_dim_text(
+            ax,
             ex2 + ux * 5,
             ey2 + uy * 5,
             text,
-            color=render_style.text_color,
+            render_style,
+            cn_font=cn_font,
             ha="center",
             va="center",
             bbox=dict(facecolor="#ffffff", edgecolor="none", pad=1),
-            fontsize=9,
-            fontproperties=cn_font or getattr(render_style, "font_properties", None),
         )
         return
 
@@ -594,16 +703,21 @@ def draw_pointer(ax, p_target, p_text, text, render_style, cn_font=None):
 
     if not render_style.is_pdf:
         ax.annotate(
-            text,
+            "",
             xy=p_target,
             xytext=(tx, ty),
             arrowprops=dict(arrowstyle="-|>,head_length=1,head_width=0.175", color="black", lw=render_style.dim_line_width, mutation_scale=10.0),
-            color=render_style.text_color,
+        )
+        _draw_dim_text(
+            ax,
+            tx,
+            ty,
+            text,
+            render_style,
+            cn_font=cn_font,
             ha="center",
             va="center",
             bbox=dict(facecolor="#ffffff", edgecolor="none", pad=0.5),
-            fontsize=9,
-            fontproperties=cn_font or getattr(render_style, "font_properties", None),
         )
         return
 
@@ -672,6 +786,10 @@ def _shape_meta(cfg):
     land = max(0.0, cfg.Land)
     re = min(max(0.01, cfg.Re), w_val / 2 - 0.01)
     rs = max(l_val / 2 + 0.01, cfg.Rs)
+    # Овал и модифицированная капсула: Rs пересчитывается из Re по условию касания,
+    # чтобы контур не разрывался (см. core.domain.shapes.shape_params).
+    if shape == "oval" or (shape == "capsule" and is_modified):
+        rs = max(l_val / 2 + 0.01, calc_oval_rs(l_val, w_val, re))
     return shape, is_modified, w_val, l_val, land, re, rs
 
 
@@ -754,6 +872,12 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
 
     if str(params.get("render_2d_style", "web")).lower() == "iso_pdf":
         lang = "en"
+
+    # Symbolic dimension labels (variable names instead of numbers) for static catalogs.
+    prev_symbolic, prev_calc = _set_symbolic_labels(
+        bool(params.get("render_2d_symbolic_labels", False)),
+        params.get("render_2d_symbolic_calc_codes"),
+    )
 
     # Configure Chinese font if needed
     cn_font = None
@@ -1252,15 +1376,15 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
                 xytext=(cx_front + w_val / 2 + 2.5, cy_front + tt / 2 + 2),
                 arrowprops=dict(arrowstyle="-|>,head_length=1,head_width=0.175", color="black", lw=render_style.dim_line_width, mutation_scale=10.0),
             )
-            ax.text(
+            _draw_dim_text(
+                ax,
                 cx_front + w_val / 2 + 4.2,
                 cy_front + tt / 2 + 2,
                 _get_dim_label("land", lang, land),
-                color=render_style.text_color,
+                render_style,
                 ha="center",
                 va="center",
                 bbox=dict(facecolor="#ffffff", edgecolor="none", pad=0.5),
-                fontsize=9,
             )
         else:
             # ISO PDF style - arrows touch extension lines with tails
@@ -1336,16 +1460,24 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
         base_y = pt_y + (arc_r + text_offset) * np.sin(mid_ang)
 
         # Draw value at original position (centered)
-        angle_str = f"{bev_a:g}\N{DEGREE SIGN}"
+        if _symbolic_labels:
+            angle_str = "α"
+            angle_color = _SYMBOLIC_CALC_COLOR if angle_str in _symbolic_calc_codes else _SYMBOLIC_INPUT_COLOR
+            base_fs = _dim_text_kwargs(render_style).get("fontsize", 9)
+            angle_kwargs = {"fontsize": base_fs + 1.0, "fontweight": "bold"}
+        else:
+            angle_str = f"{bev_a:g}\N{DEGREE SIGN}"
+            angle_color = render_style.text_color
+            angle_kwargs = _dim_text_kwargs(render_style)
         ax.text(
             base_x,
             base_y,
             angle_str,
-            color=render_style.text_color,
+            color=angle_color,
             ha="center",
             va="center",
             bbox=dict(facecolor="#ffffff", edgecolor="none", pad=render_style.text_bbox_pad),
-            **_dim_text_kwargs(render_style),
+            **angle_kwargs,
         )
 
         # Draw label to the right (horizontal offset only, same Y)
@@ -1541,8 +1673,17 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
     y_min_val, y_max_val = cy_front - tt / 2 - 8, cy_top + l_val / 2 + 8
     center_x, center_y = (x_max_val + x_min_val) / 2, (y_max_val + y_min_val) / 2
     max_range = max(x_max_val - x_min_val, y_max_val - y_min_val)
-    ax.set_xlim(center_x - max_range / 2 - max_range * 0.05, center_x + max_range / 2 + max_range * 0.05)
-    ax.set_ylim(center_y - max_range / 2 - max_range * 0.05, center_y + max_range / 2 + max_range * 0.05)
+    pad_frac = float(params.get("render_2d_padding", 0.05))
+    if params.get("render_2d_square_axes", True):
+        ax.set_xlim(center_x - max_range / 2 - max_range * pad_frac, center_x + max_range / 2 + max_range * pad_frac)
+        ax.set_ylim(center_y - max_range / 2 - max_range * pad_frac, center_y + max_range / 2 + max_range * pad_frac)
+    else:
+        # Оси по фактическому контенту (не квадрат): убирает пустые поля по
+        # вертикали/горизонтали, сохраняя масштаб данных (aspect='equal').
+        x_range = x_max_val - x_min_val
+        y_range = y_max_val - y_min_val
+        ax.set_xlim(x_min_val - x_range * pad_frac, x_max_val + x_range * pad_frac)
+        ax.set_ylim(y_min_val - y_range * pad_frac, y_max_val + y_range * pad_frac)
 
     use_annotation_bounds = bool(params.get("render_2d_use_annotation_bounds", False))
     content_bounds = (x_min_val, x_max_val, y_min_val, y_max_val)
@@ -1591,5 +1732,6 @@ def render_tablet(mesh_data, params, dpi=120, output_format=None, lang="en"):
         save_kwargs["dpi"] = dpi
     plt.savefig(buf, **save_kwargs)
     plt.close(fig)
+    _set_symbolic_labels(prev_symbolic, prev_calc)
     mime = "image/svg+xml" if export_format == "svg" else "image/png"
     return f"data:{mime};base64,{base64.b64encode(buf.getbuffer()).decode('ascii')}"

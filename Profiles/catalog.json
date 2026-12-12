@@ -1,0 +1,1406 @@
+{
+  "version": "2.1",
+  "profiles": [
+    {
+      "code": "Round CON",
+      "shape": "Round",
+      "profile": "Concave",
+      "model_type": "analytic_rev",
+      "shape_params": [
+        {
+          "code": "D",
+          "label_key": "dim.w_round",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "coupled",
+          "link": "↔ Rc"
+        },
+        {
+          "code": "Rc",
+          "label_key": "dim.rc_min",
+          "role": "coupled",
+          "link": "↔ Dc"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Classic round biconvex tablet with a single spherical cup radius. The simplest and most common shape; cup depth and cup radius stay linked automatically.",
+        "ru": "Классическая круглая двояковыпуклая таблетка с единым сферическим радиусом. Самая простая и популярная форма; глубина и радиус профиля связаны между собой автоматически.",
+        "zh": "经典圆形双凸药片，采用单一球面凹杯半径。最常见的基础片形，片形深度与片形半径自动双向联动。"
+      },
+      "formulas": [
+        "s = D/2 − Land",
+        "Rc = (s² + Dc²) / (2·Dc)",
+        "z(ρ) = √(Rc² − ρ²) − (Rc − Dc)",
+        "A_die = π·(D/2)²"
+      ],
+      "description": {
+        "en": "Exact spherical cap built as an axisymmetric surface of revolution around the punch center. Effective cup half-span s = D/2 − Land; Dc and Rc are linked bidirectionally. Die hole area and perimeter are exact; cup volume and surface area are integrated over the 3D mesh (including any score line).",
+        "ru": "Точный сферический сегмент — осесимметричная поверхность вращения вокруг оси пуансона. Рабочий радиус чаши s = D/2 − Land; глубина Dc и радиус Rc связаны двусторонней формулой. Площадь отверстия матрицы и периметр — точные аналитические, объём и площадь профиля интегрируются по 3D-сетке (с учётом риски).",
+        "zh": "精确球冠曲面，由绕冲模中心轴旋转的轴对称解析曲面生成。有效杯半宽 s = D/2 − Land，Dc 与 Rc 双向联动。模孔面积和周长采用解析公式，杯体积和表面积在 3D 网格上数值积分（包含刻痕）。"
+      },
+      "svg": {
+        "en": "Round_CON_en.svg",
+        "ru": "Round_CON_ru.svg",
+        "zh": "Round_CON_cn.svg"
+      }
+    },
+    {
+      "code": "Round COM",
+      "shape": "Round",
+      "profile": "Compound",
+      "model_type": "analytic_rev",
+      "shape_params": [
+        {
+          "code": "D",
+          "label_key": "dim.w_round",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        },
+        {
+          "code": "R1",
+          "label_key": "dim.r_maj_maj",
+          "role": "input"
+        },
+        {
+          "code": "R2",
+          "label_key": "dim.r_maj_min",
+          "role": "input"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Round tablet with a two-radius cup: a flatter center (R1) smoothly curving into a steeper edge (R2). Strengthens tablet edges and improves film-coating roll.",
+        "ru": "Круглая таблетка с двойным радиусом: центр более пологий (R1), а края круче (R2). Уменьшает крошение кромки и улучшает нанесение плёночной оболочки.",
+        "zh": "双半径复合杯圆形药片：中心较平缓（R1），边缘较陡（R2）。可增强边缘抗崩边能力并改善包衣滚翻效果。"
+      },
+      "formulas": [
+        "s = D/2 − Land,  R1 > R2",
+        "z1 = Dc − R1,  xt = xc·R1 / (R1 − R2)",
+        "ρ ≤ xt: z = z1 + √(R1² − ρ²)",
+        "xt < ρ ≤ s: z = zc + √(R2² − (ρ − xc)²)"
+      ],
+      "description": {
+        "en": "Axisymmetric surface of revolution of two C¹-tangent circular arcs: a flatter central arc (R1) transitions smoothly at ρ = xt into a tighter edge arc (R2) meeting the land at z = 0. The transition center (xc, zc) is solved analytically from the tangency quadratic.",
+        "ru": "Осесимметричная поверхность вращения двух дуг с касательным сопряжением C¹: пологая центральная дуга R1 плавно переходит в точке ρ = xt в более крутую краевую дугу R2, выходящую в z = 0 на кромке. Центр (xc, zc) и точка сопряжения xt решаются аналитически.",
+        "zh": "由两段 C¹ 相切圆弧旋转生成的轴对称曲面：较平缓的中心圆弧 R1 在 ρ = xt 处平滑切接较小的边缘圆弧 R2 并落至平边 z = 0。切点与圆心 (xc, zc) 由二次方程解析求解。"
+      },
+      "svg": {
+        "en": "Round_COM_en.svg",
+        "ru": "Round_COM_ru.svg",
+        "zh": "Round_COM_cn.svg"
+      }
+    },
+    {
+      "code": "Round CBE",
+      "shape": "Round",
+      "profile": "Concave Bevel Edge",
+      "model_type": "analytic_rev",
+      "shape_params": [
+        {
+          "code": "D",
+          "label_key": "dim.w_round",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "coupled",
+          "link": "↔ Rc"
+        },
+        {
+          "code": "Rc",
+          "label_key": "dim.rc_min",
+          "role": "coupled",
+          "link": "↔ Dc"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "Db",
+          "label_key": "dim.bev_d",
+          "role": "input"
+        },
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Round concave tablet with an angled bevel around the rim. The bevel reinforces the edge against chipping and eases ejection from the die.",
+        "ru": "Круглая вогнутая таблетка со скошенной фаской по периметру. Фаска укрепляет край от сколов и облегчает выталкивание таблетки из матрицы.",
+        "zh": "带周边斜角的圆形凹面药片。斜边可有效减少边缘崩缺，并有利于压片后顺利脱模。"
+      },
+      "formulas": [
+        "wb = Db / tan(α),  r_in = s − wb,  hc = Dc − Db",
+        "Rc = (r_in² + hc²) / (2·hc)",
+        "r_in < ρ ≤ s: z = (s − ρ)·tan(α)",
+        "ρ ≤ r_in: z = Db + √(Rc² − ρ²) − (Rc − hc)"
+      ],
+      "description": {
+        "en": "Piecewise-analytic surface of revolution combining a conical bevel frustum (angle α ≤ 60°, height Db, horizontal width wb) with an inner spherical cap of height hc = Dc − Db over radius r_in = s − wb. Rc and Dc stay coupled with tangency bounds enforced automatically.",
+        "ru": "Кусочно-аналитическая поверхность вращения: наружная коническая фаска под углом α ≤ 60° (высота Db, ширина wb) переходит во внутренний сферический сегмент высотой hc = Dc − Db на радиусе r_in = s − wb. Dc и Rc связаны двусторонне с автоматическим контролем ограничений.",
+        "zh": "分段解析旋转曲面：外侧为斜角 α ≤ 60°、高度 Db、水平宽度 wb 的锥面斜边，内侧为高度 hc = Dc − Db、半径 r_in = s − wb 的球面凹杯。Dc 与 Rc 双向联动并自动受几何边界约束。"
+      },
+      "svg": {
+        "en": "Round_CBE_en.svg",
+        "ru": "Round_CBE_ru.svg",
+        "zh": "Round_CBE_cn.svg"
+      }
+    },
+    {
+      "code": "Round FFRE",
+      "shape": "Round",
+      "profile": "Flat Face Radius Edge",
+      "model_type": "analytic_rev",
+      "shape_params": [
+        {
+          "code": "D",
+          "label_key": "dim.w_round",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "R_edge",
+          "label_key": "dim.r_edge",
+          "role": "input",
+          "link": "> Dc"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Flat-faced round tablet with a smoothly rounded rim. Ideal for crisp embossing or score lines while protecting the edge from friability.",
+        "ru": "Плоская круглая таблетка со скруглённым краем. Удобна для гравировки и рисок, а радиусная кромка защищает край от осыпания.",
+        "zh": "带圆弧过渡边缘的平面圆形药片。适合清晰压字与刻痕，同时圆角边缘可降低脆碎度。"
+      },
+      "formulas": [
+        "Δx = √(R_edge² − (R_edge − Dc)²)",
+        "s_flat = s − Δx,  D_flat = 2·s_flat",
+        "ρ ≤ s_flat: z = Dc",
+        "ρ > s_flat: z = (Dc − R_edge) + √(R_edge² − (ρ − s_flat)²)"
+      ],
+      "description": {
+        "en": "Exact surface of revolution: a horizontal flat disk of reference diameter 2·s_flat joined C¹-tangentially to a toroidal edge radius R_edge (> Dc) descending to the land. The reference flat width is shown directly on the 2D drawing.",
+        "ru": "Точная поверхность вращения: плоская горизонтальная площадка расчётного диаметра 2·s_flat касательно (C¹) сопрягается с тороидальной радиусной кромкой R_edge (> Dc), опускающейся к Land. Справочный размер плоской грани автоматически выносится на 2D-чертёж.",
+        "zh": "精确解析旋转曲面：参考直径为 2·s_flat 的水平平面与圆弧边缘 R_edge（> Dc）C¹ 相切并过渡至平边 Land。2D 图纸自动标注参考平面尺寸。"
+      },
+      "svg": {
+        "en": "Round_FFRE_en.svg",
+        "ru": "Round_FFRE_ru.svg",
+        "zh": "Round_FFRE_cn.svg"
+      }
+    },
+    {
+      "code": "Round FFBE",
+      "shape": "Round",
+      "profile": "Flat Face Bevel Edge",
+      "model_type": "analytic_rev",
+      "shape_params": [
+        {
+          "code": "D",
+          "label_key": "dim.w_round",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        },
+        {
+          "code": "Rb",
+          "label_key": "dim.blend_r",
+          "role": "input",
+          "link": "≤ Dc"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Classic flat-faced tablet with an angled bevel and a smooth blend radius (Rb) softening the crest. Reduces capping and edge chipping.",
+        "ru": "Классическая плоская таблетка со скошенной фаской и плавным скруглением ребра (Rb). Заменяет острый перегиб на прочную аккуратную кромку.",
+        "zh": "经典平面斜边圆形药片，带有平滑棱线的过渡圆角（Rb）。可降低顶裂与边缘崩缺风险。"
+      },
+      "formulas": [
+        "inset = (Dc − Rb)/tan(α) + Rb/sin(α)",
+        "s_flat = s − inset,  x_tan = s_flat + Rb·sin(α)",
+        "ρ ≤ s_flat: z = Dc;  s_flat < ρ ≤ x_tan: arc Rb;  ρ > x_tan: (s − ρ)·tan(α)"
+      ],
+      "description": {
+        "en": "Exact three-zone axisymmetric surface of revolution: flat top face (z = Dc), tangent circular blend fillet (Rb ≤ Dc), and straight conical bevel (α ≤ 60°) to the land.",
+        "ru": "Точная трёхзонная поверхность вращения: плоский верх (z = Dc) → касательное скругление радиусом Rb ≤ Dc → прямая коническая фаска под углом α ≤ 60° до плоской кромки Land.",
+        "zh": "精确三段式轴对称旋转曲面：顶部平面（z = Dc）→ 相切过渡圆角（Rb ≤ Dc）→ 直斜面（α ≤ 60°）至平边 Land。"
+      },
+      "svg": {
+        "en": "Round_FFBE_en.svg",
+        "ru": "Round_FFBE_ru.svg",
+        "zh": "Round_FFBE_cn.svg"
+      }
+    },
+    {
+      "code": "Capsule CON",
+      "shape": "Capsule",
+      "profile": "Concave",
+      "model_type": "analytic_spine",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "coupled",
+          "link": "↔ Rc"
+        },
+        {
+          "code": "Rc",
+          "label_key": "dim.rc_min",
+          "role": "coupled",
+          "link": "↔ Dc"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Caplet shape with parallel straight sides, semicircular ends, and a single concave cup radius. Easier to swallow for higher-dose tablets.",
+        "ru": "Капсуловидная таблетка (каплета) с прямыми боками, полукруглыми торцами и единым радиусом вогнутости. Удобнее проглатывается при большой массе.",
+        "zh": "标准胶囊形（卡普莱特）药片：直边配半圆端，单一凹杯半径，大剂量药片更易于吞咽。"
+      },
+      "formulas": [
+        "L_flat = L − W,  Re = W/2,  s = W/2 − Land",
+        "Rc = (s² + Dc²) / (2·Dc)",
+        "ρ(x,y) = dist((x,y), segment [−L_flat/2, +L_flat/2])",
+        "A_die = π·(W/2)² + W·L_flat,  P = π·W + 2·L_flat"
+      ],
+      "description": {
+        "en": "Exact stadium contour (straight parallel sides of length L_flat = L − W plus semicircular ends of fixed radius Re = W/2). The 3D cup is an exact distance-to-spine sweep z(ρ): a cylindrical trough of constant radius Rc along the straight section seamlessly closed by two spherical half-caps at the ends.",
+        "ru": "Точный контур «стадион»: прямые параллельные бока длиной L_flat = L − W и полукруглые торцы фиксированного радиуса Re = W/2. 3D-поверхность строится точно от расстояния ρ до осевого отрезка: цилиндрический жёлоб радиуса Rc в средней части плавно замыкается двумя полусферическими торцами.",
+        "zh": "精确跑道形轮廓：中段为长度 L_flat = L − W 的平行直边，两端为固定半径 Re = W/2 的半圆。3D 凹杯由到中心线段的精确距离 ρ 扫掠生成：中段为恒定半径 Rc 的圆柱槽，两端无缝衔接半球面。"
+      },
+      "svg": {
+        "en": "Capsule_CON_en.svg",
+        "ru": "Capsule_CON_ru.svg",
+        "zh": "Capsule_CON_cn.svg"
+      }
+    },
+    {
+      "code": "Capsule CBE",
+      "shape": "Capsule",
+      "profile": "Concave Bevel Edge",
+      "model_type": "analytic_spine",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "coupled",
+          "link": "↔ Rc"
+        },
+        {
+          "code": "Rc",
+          "label_key": "dim.rc_min",
+          "role": "coupled",
+          "link": "↔ Dc"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "Db",
+          "label_key": "dim.bev_d",
+          "role": "input"
+        },
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Caplet with a concave cup and a uniform protective bevel running around the entire straight and semicircular perimeter.",
+        "ru": "Капсуловидная таблетка с вогнутым профилем и защитной фаской одинаковой ширины по всему периметру.",
+        "zh": "带整周等宽保护斜边的凹面胶囊形药片，兼顾易吞咽与边缘强度。"
+      },
+      "formulas": [
+        "L_flat = L − W,  s = W/2 − Land,  wb = Db / tan(α)",
+        "r_in = s − wb,  Rc = (r_in² + (Dc − Db)²) / (2·(Dc − Db))",
+        "z(x,y) = f_CBE(ρ_spine(x,y))"
+      ],
+      "description": {
+        "en": "Standard stadium capsule swept along the central spine with a uniform-width bevel (angle α ≤ 60°, depth Db) surrounding an inner concave trough of radius Rc. Cross-section and bevel width stay strictly identical along straight sides and semicircular ends.",
+        "ru": "Стандартная капсула с протяжкой профиля CBE по расстоянию ρ от центральной оси: фаска постоянной ширины (α ≤ 60°, глубина Db) окружает внутреннюю вогнутую чашу радиуса Rc. Профиль сечения и ширина фаски строго одинаковы на прямых участках и торцах.",
+        "zh": "沿中心轴距离 ρ 扫掠的标准胶囊 CBE 曲面：等宽斜边（α ≤ 60°、深度 Db）环绕半径为 Rc 的内部凹槽。直边段与半圆端部的截面形状及斜边宽度完全一致。"
+      },
+      "svg": {
+        "en": "Capsule_CBE_en.svg",
+        "ru": "Capsule_CBE_ru.svg",
+        "zh": "Capsule_CBE_cn.svg"
+      }
+    },
+    {
+      "code": "Capsule FFRE",
+      "shape": "Capsule",
+      "profile": "Flat Face Radius Edge",
+      "model_type": "analytic_spine",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "R_edge",
+          "label_key": "dim.r_edge",
+          "role": "input",
+          "link": "> Dc"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Flat-faced caplet with a smooth constant-radius edge fillet around the entire outline.",
+        "ru": "Плоская капсуловидная таблетка со скруглённой кромкой постоянного радиуса по всему контуру.",
+        "zh": "平面胶囊形药片，整周带有恒定半径的平滑圆弧边缘。"
+      },
+      "formulas": [
+        "L_flat = L − W,  s = W/2 − Land",
+        "Δx = √(R_edge² − (R_edge − Dc)²),  s_flat = s − Δx",
+        "W_flat = 2·s_flat,  L_top = L_flat + 2·s_flat"
+      ],
+      "description": {
+        "en": "Exact spine-distance sweep of the FFRE profile: produces a flat stadium top face (width 2·s_flat, length L_flat + 2·s_flat) bordered by a uniform circular edge radius R_edge (> Dc) down to the land.",
+        "ru": "Точная протяжка профиля FFRE по расстоянию от осевого отрезка: формирует плоскую верхнюю площадку (ширина 2·s_flat, длина L_flat + 2·s_flat), плавно переходящую в кромку постоянного радиуса R_edge (> Dc) до Land.",
+        "zh": "基于中心轴距离的 FFRE 精确扫掠曲面：形成平顶跑道面（宽 2·s_flat，长 L_flat + 2·s_flat），四周以恒定圆弧半径 R_edge（> Dc）平滑过渡至平边 Land。"
+      },
+      "svg": {
+        "en": "Capsule_FFRE_en.svg",
+        "ru": "Capsule_FFRE_ru.svg",
+        "zh": "Capsule_FFRE_cn.svg"
+      }
+    },
+    {
+      "code": "Capsule FFBE",
+      "shape": "Capsule",
+      "profile": "Flat Face Bevel Edge",
+      "model_type": "analytic_spine",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        },
+        {
+          "code": "Rb",
+          "label_key": "dim.blend_r",
+          "role": "input",
+          "link": "≤ Dc"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Flat-faced caplet bordered by a crisp bevel and a smooth blend radius along the entire straight and rounded perimeter.",
+        "ru": "Плоская капсуловидная таблетка со скошенной фаской и скруглением ребра перехода по всему периметру.",
+        "zh": "平面斜边胶囊形药片，整周具有恒定斜角与平滑过渡圆角。"
+      },
+      "formulas": [
+        "L_flat = L − W,  s = W/2 − Land",
+        "inset = (Dc − Rb)/tan(α) + Rb/sin(α)",
+        "s_flat = s − inset,  z(x,y) = f_FFBE(ρ_spine(x,y))"
+      ],
+      "description": {
+        "en": "Exact spine-distance sweep of the three-zone FFBE profile: flat top face, constant-radius blend fillet Rb (≤ Dc), and uniform bevel at angle α (≤ 60°) all around the straight barrel and semicircular ends.",
+        "ru": "Точная протяжка трёхзонного профиля FFBE по расстоянию от оси: плоская верхняя грань, скругление постоянного радиуса Rb (≤ Dc) и фаска строго под углом α (≤ 60°) по всему периметру капсулы.",
+        "zh": "基于中心轴距离的三段式 FFBE 精确扫掠曲面：顶部平面、等半径过渡圆角 Rb（≤ Dc）与恒定斜角 α（≤ 60°）斜边沿胶囊整周保持完全一致。"
+      },
+      "svg": {
+        "en": "Capsule_FFBE_en.svg",
+        "ru": "Capsule_FFBE_ru.svg",
+        "zh": "Capsule_FFBE_cn.svg"
+      }
+    },
+    {
+      "code": "Capsule Mod CON",
+      "shape": "Capsule Mod",
+      "profile": "Concave",
+      "model_type": "cad_trimmed",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "coupled",
+          "link": "↔ Rc"
+        },
+        {
+          "code": "Rc",
+          "label_key": "dim.rc_min",
+          "role": "coupled",
+          "link": "↔ Dc"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Modified caplet whose straight sides are replaced by gentle curved side arcs (Rs) tangent to narrower ends (Re). Looks softer and resists twinning during coating.",
+        "ru": "Модифицированная капсула: прямые стенки заменены плавными боковыми дугами (Rs), касательными к суженным торцам (Re). Реже слипается при нанесении оболочки.",
+        "zh": "改良胶囊形：以平滑弧形侧壁（Rs）替代直线侧边并与端弧（Re）相切，外观更柔和且包衣时不易粘连。"
+      },
+      "formulas": [
+        "Rs = ((L/2 − Re)² + (W/2)² − Re²) / (W − 2·Re)",
+        "s = W/2 − Land,  Rc = (s² + Dc²) / (2·Dc)",
+        "z(x,y) = z_cap(ρ_spine) ∩ Ω_oval(L − 2·Land, W − 2·Land)"
+      ],
+      "description": {
+        "en": "Plan contour uses four tangent circular arcs (Re < W/2, Rs computed from the exact C¹ tangency formula). In 3D modeling, the cup is built as a standard constant-radius capsule surface z(ρ_spine) trimmed against the inner 4-arc land boundary — keeping a constant barrel curvature while giving curved sidewalls.",
+        "ru": "В плане контур строится из 4 касательных дуг (Re < W/2, а Rs вычисляется по точной формуле касательности). В 3D-моделировании чаша строится методом обрезки (trimming): берётся стандартная капсульная поверхность постоянного радиуса Rc и подрезается внутренним 4-дуговым контуром кромки Land.",
+        "zh": "平面轮廓由四段相切圆弧组成（Re < W/2，Rs 由精确相切公式得出）。3D 建模采用裁剪法：以恒定半径 Rc 的标准胶囊曲面按内侧四圆弧平边轮廓裁剪生成。"
+      },
+      "svg": {
+        "en": "Capsule_Mod_CON_en.svg",
+        "ru": "Capsule_Mod_CON_ru.svg",
+        "zh": "Capsule_Mod_CON_cn.svg"
+      }
+    },
+    {
+      "code": "Capsule Mod CBE",
+      "shape": "Capsule Mod",
+      "profile": "Concave Bevel Edge",
+      "model_type": "cad_trimmed",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "coupled",
+          "link": "↔ Rc"
+        },
+        {
+          "code": "Rc",
+          "label_key": "dim.rc_min",
+          "role": "coupled",
+          "link": "↔ Dc"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "Db",
+          "label_key": "dim.bev_d",
+          "role": "input"
+        },
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Modified caplet with gently curved sidewalls plus a protective angled bevel around the entire rim.",
+        "ru": "Модифицированная капсула с плавными боковыми дугами и защитной фаской по периметру.",
+        "zh": "带弧形侧壁与周边保护斜边的改良胶囊形药片。"
+      },
+      "formulas": [
+        "Rs = ((L/2 − Re)² + (W/2)² − Re²) / (W − 2·Re)",
+        "wb = Db / tan(α),  Rc = ((s − wb)² + (Dc − Db)²) / (2·(Dc − Db))",
+        "z(x,y) = f_CBE(ρ_spine) ∩ Ω_oval(L − 2·Land, W − 2·Land)"
+      ],
+      "description": {
+        "en": "Combines the 4-arc tangent modified-capsule plan contour (Re, Rs) with a concave-bevel-edge capsule surface trimmed to the inner land boundary. Die hole area and perimeter use the exact analytical 4-arc integrals; cup volume and surface area are integrated on the trimmed 3D mesh.",
+        "ru": "Сочетает 4-дуговой касательный контур модифицированной капсулы (Re, Rs) с поверхностью CBE, обрезанной по внутреннему контуру кромки Land. Площадь отверстия и периметр — точные аналитические, объём и площадь профиля интегрируются по подрезанной 3D-сетке.",
+        "zh": "将四圆弧相切改良胶囊轮廓（Re, Rs）与按内平边裁剪的 CBE 凹杯曲面结合。模孔面积和周长通过四圆弧解析积分得到，杯体积和表面积在裁剪后的 3D 网格上数值积分。"
+      },
+      "svg": {
+        "en": "Capsule_Mod_CBE_en.svg",
+        "ru": "Capsule_Mod_CBE_ru.svg",
+        "zh": "Capsule_Mod_CBE_cn.svg"
+      }
+    },
+    {
+      "code": "Oval CON",
+      "shape": "Oval",
+      "profile": "Concave",
+      "model_type": "cad_radial",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        },
+        {
+          "code": "Rc_min",
+          "label_key": "dim.oval_rc_min",
+          "role": "calc",
+          "link": "auto"
+        },
+        {
+          "code": "Rc_maj",
+          "label_key": "dim.oval_rc_maj",
+          "role": "calc",
+          "link": "auto"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Classic biconvex oval tablet. You set the outline radii (Re, Rs) and cup depth (Dc), while the minor and major cup radii are computed automatically.",
+        "ru": "Классическая овальная двояковыпуклая таблетка. Вы задаёте контур (Re, Rs) и глубину профиля (Dc), а малый и большой радиусы профиля программа рассчитывает автоматически.",
+        "zh": "经典双凸椭圆形药片。设定外形端/侧半径（Re, Rs）与片形深度（Dc）后，长短轴片形半径自动计算。"
+      },
+      "formulas": [
+        "Rs = ((L/2 − Re)² + (W/2)² − Re²) / (W − 2·Re)",
+        "Rc_min = (wc² + Dc²)/(2·Dc),  Rc_maj = (lc² + Dc²)/(2·Dc)",
+        "R(θ) = (r_max(θ)² + Dc²) / (2·Dc)"
+      ],
+      "description": {
+        "en": "Why a 3D sweep is needed: a single sphere cannot meet an oval flat land everywhere at z = 0. TabCAD constructs the cup by radial circular-arc sweep — along every azimuth ray θ from the center to the inner 4-arc contour r_max(θ), the section is an exact circular arc of local radius R(θ) reaching Dc at the center, yielding exact Rc_min and Rc_maj along the principal axes.",
+        "ru": "Почему здесь нужен 3D-приём: одной сферой невозможно замкнуть некруглую плоскую кромку в одной плоскости z = 0. Поэтому поверхность строится радиальной протяжкой: вдоль каждого луча θ от центра до внутреннего 4-дугового контура r_max(θ) проводится дуга окружности локального радиуса R(θ) с вершиной Dc в центре. По главным осям это точно даёт расчётные Rc_min и Rc_maj.",
+        "zh": "为何需要 3D 扫掠：单一球面无法在非圆形平边上处处落于 z = 0。TabCAD 采用径向圆弧扫掠：沿每个方位角 θ 到内轮廓距离 r_max(θ) 均取局部圆弧半径 R(θ)，中心深度为 Dc，主轴方向精确对应自动计算的 Rc_min 与 Rc_maj。"
+      },
+      "svg": {
+        "en": "Oval_CON_en.svg",
+        "ru": "Oval_CON_ru.svg",
+        "zh": "Oval_CON_cn.svg"
+      }
+    },
+    {
+      "code": "Oval MOD",
+      "shape": "Oval",
+      "profile": "Modified Oval",
+      "model_type": "cad_sdf",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        },
+        {
+          "code": "R_L1",
+          "label_key": "dim.oval_r_maj_maj",
+          "role": "input"
+        },
+        {
+          "code": "R_L2",
+          "label_key": "dim.oval_r_maj_min",
+          "role": "input"
+        },
+        {
+          "code": "Rc_min",
+          "label_key": "dim.oval_rc_min",
+          "role": "calc",
+          "link": "auto"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Oval tablet with a two-radius compound curve along its length (R_L1, R_L2) for stronger, fuller ends and smoother coating.",
+        "ru": "Модифицированный овал: по длине используется составной профиль из двух радиусов (R_L1, R_L2), что делает торцы более прочными и удобными для нанесения оболочки.",
+        "zh": "改良椭圆形：沿长轴采用双半径复合曲线（R_L1, R_L2），增强端部强度并改善包衣效果。"
+      },
+      "formulas": [
+        "Rs = ((L/2 − Re)² + (W/2)² − Re²) / (W − 2·Re)",
+        "z_L(x) = f_comp(x; R_L1, R_L2, Dc, lc),  Rc_min = (wc² + Dc²)/(2·Dc)",
+        "y_eq = wc − d_edge(x,y)  ⇒  z(x,y) = f_comp(y_eq; R_L1, R_L2, Dc, wc)"
+      ],
+      "description": {
+        "en": "On the 2D drawing, the major axis L uses a two-arc compound curve (R_L1, R_L2) while the minor axis W uses the auto-calculated radius Rc_min. For the 3D surface and volume/SA integration, height is evaluated via the exact Euclidean distance field d_edge(x,y) to the inner 4-arc contour, keeping the perimeter smooth without pinch artifacts.",
+        "ru": "На 2D-чертеже вдоль длинной оси L строится двухдуговой составной профиль (R_L1, R_L2), а по малой оси W — авторасчётный радиус Rc_min. Для 3D-поверхности и расчёта объёма/площади высота вычисляется по точному полю расстояний d_edge(x,y) от внутреннего 4-дугового контура, что исключает заломы по диагоналям.",
+        "zh": "2D 视图中长轴 L 为两段复合圆弧（R_L1, R_L2），短轴 W 为自动计算的单一杯半径 Rc_min。3D 曲面与体积/表面积计算基于到内侧四圆弧轮廓的精确欧氏距离场 d_edge(x,y) 映射生成，确保整周平滑无折痕。"
+      },
+      "svg": {
+        "en": "Oval_MOD_en.svg",
+        "ru": "Oval_MOD_ru.svg",
+        "zh": "Oval_MOD_cn.svg"
+      }
+    },
+    {
+      "code": "Oval COM",
+      "shape": "Oval",
+      "profile": "Compound",
+      "model_type": "cad_loft",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        },
+        {
+          "code": "R_L1",
+          "label_key": "dim.oval_r_maj_maj",
+          "role": "input"
+        },
+        {
+          "code": "R_L2",
+          "label_key": "dim.oval_r_maj_min",
+          "role": "input"
+        },
+        {
+          "code": "R_W1",
+          "label_key": "dim.oval_r_min_maj",
+          "role": "input"
+        },
+        {
+          "code": "R_W2",
+          "label_key": "dim.oval_r_min_min",
+          "role": "input"
+        }
+      ],
+      "edge_params": [],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Four-radius compound oval with independent flatter center and steeper edges along both length (R_L1, R_L2) and width (R_W1, R_W2).",
+        "ru": "Овальная таблетка со сложным профилем по обеим осям: пологий центр и крутые края задаются отдельно по длине (R_L1, R_L2) и ширине (R_W1, R_W2).",
+        "zh": "四半径复合椭圆形，沿长轴（R_L1, R_L2）与短轴（R_W1, R_W2）分别独立控制中心大弧与边缘小弧。"
+      },
+      "formulas": [
+        "h(x) = f_comp(x; R_L1, R_L2, Dc, lc)",
+        "z_W(y_eq) = f_comp(y_eq; R_W1, R_W2, Dc, wc)",
+        "z(x,y) = z_W(|y|/y_max(x)·wc) · h(x)/Dc"
+      ],
+      "description": {
+        "en": "Why CAD lofting is used: no single elementary equation can satisfy four arbitrary compound radii on a 4-arc oval boundary. TabCAD builds the 3D surface by spine lofting — the major-axis profile h(x) scales the normalized minor-axis profile z_W across the local contour half-width y_max(x), matching both principal 2D cross-sections exactly.",
+        "ru": "Почему здесь применяется 3D-лофтинг: единой элементарной формулы для четырёх независимых радиусов на овале не существует. Программа строит поверхность методом протяжки по хребту (Spine Lofting): продольный профиль h(x) пропорционально масштабирует поперечный профиль z_W по локальной полуширине контура y_max(x), точно совпадая с обоими главными сечениями.",
+        "zh": "为何采用 CAD 放样：该曲面无单一初等解析公式可同时满足四段独立复合半径。TabCAD 采用脊线放样（Spine Lofting）：以长轴脊线 h(x) 按局部轮廓半宽 y_max(x) 比例缩放横截面 z_W，严格吻合两个主轴 2D 剖面并在平边处归零。"
+      },
+      "svg": {
+        "en": "Oval_COM_en.svg",
+        "ru": "Oval_COM_ru.svg",
+        "zh": "Oval_COM_cn.svg"
+      }
+    },
+    {
+      "code": "Oval CBE",
+      "shape": "Oval",
+      "profile": "Concave Bevel Edge",
+      "model_type": "cad_hybrid",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        },
+        {
+          "code": "Rc_min",
+          "label_key": "dim.oval_rc_min",
+          "role": "calc",
+          "link": "auto"
+        },
+        {
+          "code": "Rc_maj",
+          "label_key": "dim.oval_rc_maj",
+          "role": "calc",
+          "link": "auto"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "Db",
+          "label_key": "dim.bev_d",
+          "role": "input"
+        },
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Oval concave tablet with a clean bevel of strictly uniform width all around the perimeter. Protects the rim from chipping during compression and coating.",
+        "ru": "Овальная вогнутая таблетка с ровной фаской одинаковой ширины по всему контуру. Хорошо защищает кромку от крошения при прессовании и транспортировке.",
+        "zh": "整周等宽斜边的凹面椭圆形药片，可有效保护边缘在压片与包衣过程中不易崩缺。"
+      },
+      "formulas": [
+        "wb = Db / tan(α),  hc = Dc − Db",
+        "d_edge ≤ wb: z = d_edge·tan(α);  d_edge > wb: R(θ) = (r_in(θ)² + hc²)/(2·hc)",
+        "Rc_min = ((wc − wb)² + hc²)/(2·hc),  Rc_maj = ((lc − wb)² + hc²)/(2·hc)"
+      ],
+      "description": {
+        "en": "Hybrid 3D construction for tooling accuracy: the outer bevel (d_edge ≤ wb) is computed from the exact distance to the 4-arc inner land contour — keeping bevel width wb and angle α strictly uniform even around corners — while the inner cup (d_edge > wb) uses a smooth radial circular-arc sweep of height Dc − Db.",
+        "ru": "Гибридное 3D-построение: наружная фаска (d_edge ≤ wb) строится по точному расстоянию от 4-дугового контура — это гарантирует строго постоянную ширину wb и угол α по всему периметру без искажений на диагоналях, — а внутренняя чаша (d_edge > wb) формируется плавной радиальной протяжкой.",
+        "zh": "兼顾模具精度的混合 3D 建模：外侧斜边（d_edge ≤ wb）基于到内侧四圆弧轮廓的精确距离场生成，确保整周斜边宽度 wb 与斜角 α 绝对均匀无角部畸变；内部凹杯（d_edge > wb）则通过平滑径向圆弧扫掠生成。"
+      },
+      "svg": {
+        "en": "Oval_CBE_en.svg",
+        "ru": "Oval_CBE_ru.svg",
+        "zh": "Oval_CBE_cn.svg"
+      }
+    },
+    {
+      "code": "Oval FFRE",
+      "shape": "Oval",
+      "profile": "Flat Face Radius Edge",
+      "model_type": "cad_sdf",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "R_edge",
+          "label_key": "dim.r_edge",
+          "role": "input",
+          "link": "> Dc"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Flat-faced oval tablet with a uniform rounded edge running smoothly all around the oval perimeter.",
+        "ru": "Плоская овальная таблетка с равномерной скруглённой кромкой по всему периметру.",
+        "zh": "平面椭圆形药片，整周带有均匀平滑的圆弧边缘。"
+      },
+      "formulas": [
+        "Δx = √(R_edge² − (R_edge − Dc)²)",
+        "y_eq = wc − d_edge(x,y),  z(x,y) = f_FFRE(y_eq; wc, Dc, R_edge)",
+        "d_edge ≥ Δx: z = Dc;  d_edge < Δx: arc R_edge"
+      ],
+      "description": {
+        "en": "Built in 3D from the exact Euclidean distance field (SDF) to the inner 4-arc contour (partitioned along the Voronoi bisector between end and side arc centers). This ensures a strictly uniform edge radius R_edge (> Dc) and an exact parallel-offset flat face with no corner distortion.",
+        "ru": "Строится в 3D по точному полю расстояний от внутреннего 4-дугового контура (с разбиением на зоны торцевой и боковой дуг). Такой способ гарантирует строго постоянный радиус края R_edge (> Dc) и ровную эквидистантную плоскую грань без искажений по углам.",
+        "zh": "基于四圆弧端弧与侧弧圆心之间的分界线构建精确欧氏距离场（SDF），确保整周边缘圆弧 R_edge（> Dc）半径恒定，顶部平面为精确等距偏移轮廓，无角部畸变。"
+      },
+      "svg": {
+        "en": "Oval_FFRE_en.svg",
+        "ru": "Oval_FFRE_ru.svg",
+        "zh": "Oval_FFRE_cn.svg"
+      }
+    },
+    {
+      "code": "Oval FFBE",
+      "shape": "Oval",
+      "profile": "Flat Face Bevel Edge",
+      "model_type": "cad_sdf",
+      "shape_params": [
+        {
+          "code": "W",
+          "label_key": "dim.w",
+          "role": "input"
+        },
+        {
+          "code": "L",
+          "label_key": "dim.l",
+          "role": "input"
+        },
+        {
+          "code": "Re",
+          "label_key": "dim.re",
+          "role": "coupled",
+          "link": "↔ Rs"
+        },
+        {
+          "code": "Rs",
+          "label_key": "dim.rs",
+          "role": "coupled",
+          "link": "↔ Re"
+        }
+      ],
+      "cup_params": [
+        {
+          "code": "Dc",
+          "label_key": "dim.dc",
+          "role": "input"
+        }
+      ],
+      "edge_params": [
+        {
+          "code": "α",
+          "label_key": "dim.bev_a",
+          "role": "input",
+          "link": "≤ 60°"
+        },
+        {
+          "code": "Rb",
+          "label_key": "dim.blend_r",
+          "role": "input",
+          "link": "≤ Dc"
+        }
+      ],
+      "common_params": [
+        {
+          "code": "Land",
+          "label_key": "dim.land",
+          "role": "input"
+        },
+        {
+          "code": "Hb",
+          "label_key": "dim.hb",
+          "role": "coupled",
+          "link": "↔ Tt"
+        },
+        {
+          "code": "Tt",
+          "label_key": "dim.tt",
+          "role": "coupled",
+          "link": "= Hb + 2·Dc"
+        }
+      ],
+      "summary": {
+        "en": "Flat-faced oval tablet with a uniform angled bevel and smooth blend radius running cleanly around the entire outline.",
+        "ru": "Плоская овальная таблетка с равномерной фаской и плавным скруглением ребра по всему контуру.",
+        "zh": "平面斜边椭圆形药片，整周保持均匀斜角与平滑过渡圆角。"
+      },
+      "formulas": [
+        "inset = (Dc − Rb)/tan(α) + Rb/sin(α)",
+        "y_eq = wc − d_edge(x,y),  z(x,y) = f_FFBE(y_eq; wc, Dc, Rb, α)",
+        "d_edge ≥ inset: z = Dc  →  arc Rb  →  d_edge·tan(α)"
+      ],
+      "description": {
+        "en": "Built in 3D via the exact Euclidean distance field (SDF) to the inner 4-arc oval contour. Every point around the perimeter keeps the exact bevel angle α (≤ 60°), constant blend radius Rb (≤ Dc), and uniform inset to the flat top face.",
+        "ru": "Строится в 3D по точному полю расстояний от внутреннего 4-дугового контура овала. В каждой точке периметра строго выдерживаются угол фаски α (≤ 60°), радиус скругления Rb (≤ Dc) и равномерный отступ до плоской верхней грани.",
+        "zh": "基于到内侧四圆弧椭圆轮廓的精确欧氏距离场（SDF）生成 3D 曲面。沿整周每一点均严格保持斜角 α（≤ 60°）、过渡圆角 Rb（≤ Dc）与等宽内缩。"
+      },
+      "svg": {
+        "en": "Oval_FFBE_en.svg",
+        "ru": "Oval_FFBE_ru.svg",
+        "zh": "Oval_FFBE_cn.svg"
+      }
+    }
+  ]
+}

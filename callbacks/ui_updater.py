@@ -80,60 +80,58 @@ from core.engine import compute_bisect_width, compute_bisect_depth
 from core.engine import generate_mesh
 
 
-def _profile_options(shape, is_modified):
+_PROFILE_LABEL_KEYS = {
+    "concave": "cup.con",
+    "compound": "cup.com",
+    "cbe": "cup.cbe",
+    "ffre": "cup.ffre",
+    "ffbe": "cup.ffbe",
+    "modified_oval": "cup.mod",
+}
+
+_BISECT_LABEL_KEYS = {
+    "none": "scoring.none",
+    "standard": "scoring.std",
+    "cut_through": "scoring.cut",
+    "decreasing": "scoring.decr",
+}
+
+
+def _profile_options(shape, is_modified, lang="en"):
+    from core.i18n import t
+
+    def opt(value):
+        return {"label": t(_PROFILE_LABEL_KEYS[value], lang), "value": value}
+
     if shape == "round":
-        return [
-            {"label": "Concave", "value": "concave"},
-            {"label": "Compound Cup", "value": "compound"},
-            {"label": "Concave Bevel Edge", "value": "cbe"},
-            {"label": "Flat Face Radius Edge", "value": "ffre"},
-            {"label": "Flat Face Bevel Edge", "value": "ffbe"},
-        ]
+        return [opt("concave"), opt("compound"), opt("cbe"), opt("ffre"), opt("ffbe")]
 
     if shape == "capsule":
         if is_modified:
-            return [
-                {"label": "Concave", "value": "concave"},
-                {"label": "Concave Bevel Edge", "value": "cbe"},
-            ]
-        return [
-            {"label": "Concave", "value": "concave"},
-            {"label": "Concave Bevel Edge", "value": "cbe"},
-            {"label": "Flat Face Radius Edge", "value": "ffre"},
-            {"label": "Flat Face Bevel Edge", "value": "ffbe"},
-        ]
+            return [opt("concave"), opt("cbe")]
+        return [opt("concave"), opt("cbe"), opt("ffre"), opt("ffbe")]
 
-    return [
-        {"label": "Concave", "value": "concave"},
-        {"label": "Modified Oval", "value": "modified_oval"},
-        {"label": "Compound Cup", "value": "compound"},
-        {"label": "Concave Bevel Edge", "value": "cbe"},
-        {"label": "Flat Face Radius Edge", "value": "ffre"},
-        {"label": "Flat Face Bevel Edge", "value": "ffbe"},
-    ]
+    return [opt("concave"), opt("modified_oval"), opt("compound"), opt("cbe"), opt("ffre"), opt("ffbe")]
 
 
-def _bisect_options(profile):
+def _bisect_options(profile, lang="en"):
+    from core.i18n import t
+
+    def opt(value):
+        return {"label": t(_BISECT_LABEL_KEYS[value], lang), "value": value}
+
     if profile in ("ffre", "ffbe"):
-        return [
-            {"label": "None", "value": "none"},
-            {"label": "Cut Through", "value": "cut_through"},
-        ]
-    return [
-        {"label": "None", "value": "none"},
-        {"label": "Standard", "value": "standard"},
-        {"label": "Cut Through", "value": "cut_through"},
-        {"label": "Decreasing", "value": "decreasing"},
-    ]
+        return [opt("none"), opt("cut_through")]
+    return [opt("none"), opt("standard"), opt("cut_through"), opt("decreasing")]
 
 
 @callback(
     [Output("profile-dropdown", "options"), Output("profile-dropdown", "value")],
-    [Input("shape-dropdown", "value"), Input("modified-switch", "value")],
+    [Input("shape-dropdown", "value"), Input("modified-switch", "value"), Input("lang-store", "data")],
     [State("profile-dropdown", "value"), State("is-loading-preset", "data")],
 )
-def update_profile_options(shape, is_modified, current_profile, is_loading):
-    options = _profile_options(shape, bool(is_modified))
+def update_profile_options(shape, is_modified, lang, current_profile, is_loading):
+    options = _profile_options(shape, bool(is_modified), lang or "en")
     available = {o["value"] for o in options}
     value = current_profile if current_profile in available else options[0]["value"]
     if is_loading:
@@ -234,11 +232,11 @@ def sync_profile_buttons(shape, is_modified, profile):
 
 @callback(
     [Output("bisect-type", "options"), Output("bisect-type", "value")],
-    [Input("profile-dropdown", "value")],
+    [Input("profile-dropdown", "value"), Input("lang-store", "data")],
     [State("bisect-type", "value"), State("is-loading-preset", "data")],
 )
-def update_bisect_options(profile, current_type, is_loading):
-    options = _bisect_options(profile)
+def update_bisect_options(profile, lang, current_type, is_loading):
+    options = _bisect_options(profile, lang or "en")
     available = {o["value"] for o in options}
     value = current_type if current_type in available else options[0]["value"]
     if is_loading:

@@ -101,6 +101,7 @@ from callbacks import auth
 from callbacks import constraints_viewer
 from callbacks import i18n_callbacks
 from callbacks import settings_callbacks
+from callbacks import catalog
 
 if __name__ == '__main__':
     app.run(debug=True, port=8051)
